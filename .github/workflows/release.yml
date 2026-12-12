@@ -1,7 +1,8 @@
 name: Build desktop installers
 
-# Produces the downloadable Mac (.dmg), Windows (.exe), and Linux (.AppImage)
-# installers, and the Mac update zips (.zip, what the self-updater installs).
+# Produces the downloadable Mac (.dmg, one universal file for Apple silicon and
+# Intel), Windows (.exe), and Linux (.AppImage and .deb) installers, and the
+# Mac update zip (.zip, what the self-updater installs).
 # Then the update feed (update-feed.yml): latest.yml / latest-mac.yml with
 # their signatures, made from the files on the release and signed with the
 # publik update key (docs/updates.md).
@@ -158,6 +159,24 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          # Windows: Azure Artifact Signing, only when all six secrets exist
+          # (electron-builder.cjs, AZURE_ENV). Missing secrets = an unsigned
+          # build, green as before. The same names as Iris's iris-release.yml.
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_SIGNING_ENDPOINT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ENDPOINT || '' }}
+          AZURE_SIGNING_ACCOUNT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ACCOUNT || '' }}
+          AZURE_SIGNING_PROFILE: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_PROFILE || '' }}
+
+      # Says in the log whether the Windows installer is signed (no secret is printed).
+      - name: Windows signing state
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release -Filter "NitroAI-Setup-Windows.exe" | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature $exe.FullName
+          Write-Host "NitroAI-Setup-Windows.exe signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
 
       # electron-builder notarizes and staples the .app, but the dmg it wraps
       # around it is never submitted, so a downloaded dmg has no ticket of its
@@ -204,6 +223,7 @@ jobs:
             release/*.zip
             release/*.exe
             release/*.AppImage
+            release/*.deb
           if-no-files-found: warn
 
   release:
@@ -224,7 +244,7 @@ jobs:
           draft: true
 
   # The signed update feed for this tag: latest.yml (Windows installer) and
-  # latest-mac.yml (the arm64 and x64 zips, then the dmgs), each with its .sig,
+  # latest-mac.yml (the universal zip, then the dmg), each with its .sig,
   # added to the draft.
   # It adds only the feed files that are missing and never replaces an
   # installer. It also runs when the guard found files already on the release
