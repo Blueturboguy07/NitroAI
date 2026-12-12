@@ -69,7 +69,7 @@ afterEach(() => {
 
 const READY = { available: true, state: "ready", baseUrl: "/api/publik/v1", models: { fast: "publik-fast", balanced: "publik-balanced" } };
 const WHY =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.";
+  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
 
 describe("Onboarding — first-run card after the mint (contract §12)", () => {
   it("one press: Continue mints AND opens the reply's claim_url; the card shows the balance, the justification and 'Open the link page again'", async () => {

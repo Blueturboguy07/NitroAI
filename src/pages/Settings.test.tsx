@@ -175,7 +175,7 @@ describe("Settings — publik API", () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("publik-why-it-costs")).toHaveTextContent(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.",
+      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.",
     );
     await user.click(toggle);
     expect(screen.queryByTestId("publik-why-it-costs")).not.toBeInTheDocument();

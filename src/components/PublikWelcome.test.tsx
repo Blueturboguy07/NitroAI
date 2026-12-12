@@ -1,5 +1,5 @@
 /* Migration 0059 (founder, 2026-09-28): a new computer is minted at $0.00 and
-   a new NitroAI user gets a first credit when it is linked (publik sets the amount).
+   the app names only the 7-day free trial (a card is needed) and shows the real balance.
    The first-run balance line must say that, never "$0.00 of free use". */
 import { describe, expect, it } from "vitest";
 import { starterLineFor, unlinkedAtZero } from "./PublikWelcome";
@@ -26,7 +26,7 @@ describe("starterLineFor()", () => {
   });
 
   it("no number at all falls back to the link sentence", () => {
-    expect(starterLineFor({ claimUrl: CLAIM })).toBe("Linking your publik account gives a first credit, one time, for a new NitroAI user.");
+    expect(starterLineFor({ claimUrl: CLAIM })).toBe("Link this computer to your publik account to see your balance.");
     expect(unlinkedAtZero({ claimUrl: CLAIM })).toBe(false);
   });
 

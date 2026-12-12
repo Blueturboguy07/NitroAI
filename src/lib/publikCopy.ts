@@ -2,8 +2,8 @@
    rule). Rules: the provider is always "publik API"; dollars, never tokens,
    never a made-up unit; the rate is stated, never an hourly figure; a
    starter amount the mint reply carries is rendered from the server, never
-   hardcoded. The first credit is named in words, never with an amount: its
-   amount is publik's rule, not the app's. */
+   hardcoded. No text promises use that needs no card: the only free offer
+   named is the 7-day free trial, which needs a card. */
 
 /* Bump together with server/publik.mjs DISCLOSURE_VERSION when this changes. */
 export const DISCLOSURE_VERSION = 2;
@@ -17,17 +17,15 @@ export const PUBLIK_DASHBOARD_URL = "https://publikhq.com/dashboard/api";
    mentions money — the first-run card, the settings card, the low-balance
    banner — renders this sentence and nothing invented. */
 export const whyItCosts =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.";
+  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
 
 /* publik API policy. Nov 15 2026: there is no link starter any more (the
    old "free use once you link" amount was false from then on; blind test r2,
    problem 2).
-   Dec 12 2026 (founder): a NEW user of NitroAI gets a first credit, one time,
-   when the computer is linked to the publik account (publik's "first credit
-   for new users" rule; publik sets the amount). The other free offer is the
-   7-day free trial, and it needs a card. A new computer starts at $0.00.
-   These two phrases are the only way the app names them. */
-export const FIRST_CREDIT = "a first credit, one time, for a new NitroAI user";
+   Dec 12 2026 (founder, later update): name ONLY the 7-day free trial (it
+   needs a card). No amount and no other free offer: the texts must stay true
+   whether or not publik pays new users something when they link.
+   The app shows the real balance instead. A new computer starts at $0.00. */
 export const FREE_TRIAL = "the 7-day free trial (a card is needed)";
 
 /* The plan CTA (contract §12.1–12.2). A starter amount from the mint reply is
@@ -43,13 +41,13 @@ export const cta = {
   /* $0.00 with no claim link to offer. */
   zeroBalanceLine: "Your balance starts at $0.00.",
   /* The mint reply carried no amount at all. */
-  starterUnknown: `Linking your publik account gives ${FIRST_CREDIT}.`,
+  starterUnknown: "Link this computer to your publik account to see your balance.",
   linkLabel: "Link this computer & pick a plan",
   laterLabel: "Later",
   laterHint: "Pick a plan any time in Settings.",
   /* Under "Later" while this computer is unlinked at $0.00. */
   laterHintUnlinked:
-    `At $0.00, publik API can't answer requests. Link this computer (${FIRST_CREDIT}), start ${FREE_TRIAL}, add a plan or pack, or use your own key. You can do this any time in Settings.`,
+    `At $0.00, publik API can't answer requests. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. You can do this any time in Settings.`,
   /* After the one press: the claim page is already open in the browser. */
   linkOpenedLine: "publikhq.com is open in your browser. Press \"Link this computer\" there. NitroAI goes on by itself when this computer is linked.",
   linkAgainLabel: "Open the link page again",
@@ -83,7 +81,7 @@ export const disclosure = {
     "NitroAI needs an AI model to work. By default it runs on publik API, so you don't need a key of your own.",
   costHeading: "Cost.",
   cost:
-    `Every request is priced per use at 50% of the model's published list price, from your publik balance. A new computer starts at $0.00. Linking this computer to your publik account gives ${FIRST_CREDIT}. After that, ${FREE_TRIAL}, a plan, a pack or your own key pays for use. Most people spend under $2 a month. Settings shows your balance and the cost of the last request; publikhq.com shows every charge.`,
+    `Every request is priced per use at 50% of the model's published list price, from your publik balance. A new computer starts at $0.00. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. Most people spend under $2 a month. Settings shows your balance and the cost of the last request; publikhq.com shows every charge.`,
   dataHeading: "Where your prompts go.",
   data:
     "Your prompts go through publik's servers to a shared model account. publik does not keep your prompts after the reply and never trains on them; the model provider may retain them briefly for abuse monitoring. You can switch to your own key at any time in Settings.",
@@ -128,7 +126,7 @@ export const settings = {
   reconnectLabel: "Reconnect",
   retryLabel: "Retry",
   exhaustedAnonymous:
-    `publik API has no balance on this computer. Link this computer to your publik account (${FIRST_CREDIT}), start ${FREE_TRIAL}, pick a plan, or use your own key.`,
+    `publik API has no balance on this computer. Link this computer to your publik account, then start ${FREE_TRIAL} or pick a plan. You can also use your own key.`,
   exhaustedClaimed: "publik API needs a plan or pack.",
   disconnected: "publik API is disconnected. This computer was removed from your publik account.",
   unreachable: "publik API is unreachable right now. Nothing is being charged. Try again in a minute, or use your own key.",
