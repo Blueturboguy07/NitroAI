@@ -63,7 +63,12 @@ module.exports = {
   // docs/updates.md) reads its cache folder name. The updater itself always
   // asks this URL, and trusts a feed only with a valid publik signature.
   publish: { provider: "generic", url: "https://publikhq.com/api/updates/nitroai/" },
-  files: ["dist/**", "server/**", "electron/**", "!**/*.map"],
+  // @napi-rs/canvas comes with pdfjs-dist for PDF drawing in Node. NitroAI
+  // reads PDFs in the window (pdfjs is bundled into dist/), so the native
+  // module is never loaded. It is left out: it is built for one processor
+  // only, and the universal Mac build refuses a native file that is the same
+  // in the x64 and arm64 halves.
+  files: ["dist/**", "server/**", "electron/**", "!**/*.map", "!**/node_modules/@napi-rs/**"],
   extraMetadata: {
     main: "electron/main.mjs",
     // Identifies this app build to publikhq.com so a fresh install can mint its
