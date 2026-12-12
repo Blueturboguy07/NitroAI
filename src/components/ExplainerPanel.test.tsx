@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   saved: [] as unknown[],
   script: vi.fn(),
   build: vi.fn(),
+  clips: false,
 }));
 
 vi.mock("../lib/app", () => ({
@@ -29,7 +30,7 @@ vi.mock("../lib/app", () => ({
   }),
 }));
 vi.mock("../lib/generation", async (orig) => ({ ...(await orig<typeof import("../lib/generation")>()), generateExplainerScript: state.script }));
-vi.mock("../lib/explainer/video", () => ({ buildExplainerVideo: state.build }));
+vi.mock("../lib/explainer/video", () => ({ buildExplainerVideo: state.build, hasVoiceClips: () => state.clips }));
 
 const { default: ExplainerPanel } = await import("./ExplainerPanel");
 
@@ -53,6 +54,7 @@ beforeEach(() => {
   state.tts = true;
   state.engine = true;
   state.saved = [];
+  state.clips = false;
   state.script.mockReset().mockResolvedValue(SLIDES);
   state.build.mockReset().mockResolvedValue({ id: ID, seconds: 42 });
   fetched = [];
@@ -101,13 +103,43 @@ describe("ExplainerPanel", () => {
     expect(screen.getByRole("button", { name: "Make the video again" })).toBeInTheDocument();
   });
 
-  it("a failure is shown in words and nothing is saved", async () => {
+  it("a failure is shown in words next to the button, and nothing is saved", async () => {
     state.build.mockRejectedValue(new Error("Making a video needs ffmpeg on this computer."));
     show(note({ explainer: { slides: SLIDES, createdAt: 1 } }));
-    fireEvent.click(screen.getByRole("button", { name: "Make the video" }));
-    expect(await screen.findByText("Making a video needs ffmpeg on this computer.")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Make the video" });
+    fireEvent.click(button);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Making a video needs ffmpeg on this computer.");
+    // Next to the button, in the Video box (not at the top of the long page).
+    expect(button.closest(".rounded-card")).toContainElement(alert);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(state.saved).toEqual([]);
-    expect(screen.getByRole("button", { name: "Make the video" })).toBeEnabled();
+    expect(button).toBeEnabled();
+    // No voice was recorded: no "you do not pay again" line.
+    expect(screen.queryByText(/You do not pay for the voice again/)).not.toBeInTheDocument();
+  });
+
+  it("a failure after the voice was recorded says a new try does not pay for the voice again; a new try clears the error", async () => {
+    state.build.mockImplementationOnce(async () => {
+      state.clips = true;
+      throw new Error("ffmpeg could not make the video: out of disk space");
+    });
+    show(note({ explainer: { slides: SLIDES, createdAt: 1 } }));
+    fireEvent.click(screen.getByRole("button", { name: "Make the video" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("ffmpeg could not make the video: out of disk space");
+    expect(screen.getByText("The voice is already recorded. Press the button to try again. You do not pay for the voice again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Make the video" }));
+    await vi.waitFor(() => expect(state.saved).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("a script error stays at the top, apart from the video step", async () => {
+    state.script.mockRejectedValue(new Error("The model returned no slides. Try again."));
+    show(note({ explainer: { slides: SLIDES, createdAt: 1 } }));
+    fireEvent.click(screen.getByRole("button", { name: "Write a new script" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The model returned no slides. Try again.");
+    expect(screen.getByRole("button", { name: "Make the video" }).closest(".rounded-card")).not.toContainElement(alert);
   });
 
   it("an engine with no text-to-speech: the script still shows, the video step says what is needed", () => {

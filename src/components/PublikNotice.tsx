@@ -3,8 +3,29 @@
    link, top_up_url (contract §1). */
 
 import { AlertCircle, ExternalLink, Zap } from "lucide-react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { openExternal, type ShownError } from "../lib/publik";
-import { disclosure, PUBLIK_TERMS_URL } from "../lib/publikCopy";
+import { disclosure, localFree, PUBLIK_TERMS_URL } from "../lib/publikCopy";
+
+/* Under a 402 (balance too low): the free local mode, as an in-app link to
+   Settings (blind test r2, problem 14). Not an external link: the one
+   external link of a 402 stays top_up_url. */
+export function LocalFreeLine({ compact }: { compact: boolean }) {
+  const inRouter = useInRouterContext();
+  const cls = compact ? "basis-full text-xs font-semibold" : "basis-full pl-8 text-xs font-semibold";
+  return (
+    <span className={cls} data-testid="publik-local-free">
+      {inRouter ? (
+        <Link to="/settings" className="text-accent underline hover:text-accent-hover">
+          {localFree.label}
+        </Link>
+      ) : (
+        localFree.label
+      )}{" "}
+      <span className="font-normal text-ink-dim">{localFree.where}</span>
+    </span>
+  );
+}
 
 export function ErrorNotice({ err, compact = false }: { err: ShownError | null; compact?: boolean }) {
   if (!err) return null;
@@ -29,6 +50,7 @@ export function ErrorNotice({ err, compact = false }: { err: ShownError | null; 
           <ExternalLink className="size-3" />
         </button>
       )}
+      {err.action && <LocalFreeLine compact={compact} />}
     </div>
   );
 }

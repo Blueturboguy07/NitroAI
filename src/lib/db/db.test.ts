@@ -134,6 +134,20 @@ describe("Repo over memoryStore", () => {
     expect(forB.map((c) => c.id)).toEqual(["b-1"]);
   });
 
+  /* Blind test r2, problem 13: a new quiz replaces the old one, so old
+     questions do not come back mixed with the new ones after a restart. */
+  it("replaceQuestions drops the note's old questions and answers, and no other note's", async () => {
+    const repo = new Repo(memoryStore());
+    await repo.putQuestions([makeQuestion({ id: "old", noteId: "a" }), makeQuestion({ id: "keep", noteId: "b" })]);
+    await repo.putAttempt(makeAttempt({ id: "t-old", noteId: "a", questionId: "old" }));
+    await repo.putAttempt(makeAttempt({ id: "t-keep", noteId: "b", questionId: "keep" }));
+    await repo.replaceQuestions("a", [makeQuestion({ id: "new", noteId: "a" })]);
+    expect((await repo.questionsFor("a")).map((q) => q.id)).toEqual(["new"]);
+    expect(await repo.attemptsFor("a")).toEqual([]);
+    expect((await repo.questionsFor("b")).map((q) => q.id)).toEqual(["keep"]);
+    expect((await repo.attemptsFor("b")).map((t) => t.id)).toEqual(["t-keep"]);
+  });
+
   it("deleteNote cascades to flashcards, quiz, attempts, podcasts, and chat for that note", async () => {
     const repo = new Repo(memoryStore());
     const targetId = "note-target";

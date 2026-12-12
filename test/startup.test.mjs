@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const app = { requestSingleInstanceLock: vi.fn(), releaseSingleInstanceLock: vi.fn(), quit: vi.fn(), on: vi.fn() };
 vi.mock("electron", () => ({ app, BrowserWindow: class {} }));
 
-const { focusFirst, isTestRun, takeSingleInstance } = await import("../electron/startup.mjs");
+const { focusFirst, isTestRun, startPickersInDocuments, takeSingleInstance } = await import("../electron/startup.mjs");
 
 function win({ destroyed = false, minimized = false } = {}) {
   return { isDestroyed: () => destroyed, isMinimized: () => minimized, restore: vi.fn(), show: vi.fn(), focus: vi.fn() };
@@ -53,5 +53,32 @@ describe("one copy of the app", () => {
 
   it("focusFirst answers null when no window is left", () => {
     expect(focusFirst([null, win({ destroyed: true })])).toBeNull();
+  });
+});
+
+/* Blind test r2, problem 38: on Windows the first file picker opened in the
+   NitroAI program folder ("locales", "resources", "LICENSE.electron"). The
+   Windows picker starts in the working folder, and the Start-menu shortcut
+   starts the app in its program folder. */
+describe("file pickers start in Documents on Windows", () => {
+  const paths = { documents: "C:\\Users\\me\\Documents" };
+  const fakeApp = { getPath: (name) => paths[name] };
+
+  it("Windows: the working folder becomes Documents", () => {
+    const chdir = vi.fn();
+    expect(startPickersInDocuments({ app: fakeApp, platform: "win32", chdir })).toBe(true);
+    expect(chdir).toHaveBeenCalledWith("C:\\Users\\me\\Documents");
+  });
+
+  it("macOS and Linux: nothing changes (their pickers do not start in the program folder)", () => {
+    const chdir = vi.fn();
+    expect(startPickersInDocuments({ app: fakeApp, platform: "darwin", chdir })).toBe(false);
+    expect(startPickersInDocuments({ app: fakeApp, platform: "linux", chdir })).toBe(false);
+    expect(chdir).not.toHaveBeenCalled();
+  });
+
+  it("a Documents folder that cannot be used does not stop the start", () => {
+    const chdir = vi.fn(() => { throw Object.assign(new Error("no such folder"), { code: "ENOENT" }); });
+    expect(startPickersInDocuments({ app: fakeApp, platform: "win32", chdir })).toBe(false);
   });
 });

@@ -220,37 +220,8 @@ export default function PodcastPanel({ note }: { note: Note }) {
 
           {podcast && (
             <>
-              <div className="mt-10 flex flex-col gap-4">
-                {podcast.script.map((line, i) => (
-                  <div
-                    key={i}
-                    className={`flex items-start gap-3 ${
-                      line.speaker === "guest" ? "flex-row-reverse" : ""
-                    }`}
-                  >
-                    <div
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold ${
-                        line.speaker === "host"
-                          ? "bg-accent-soft text-accent"
-                          : "bg-card-hover text-ink-dim"
-                      }`}
-                    >
-                      {line.speaker === "host" ? "H" : "G"}
-                    </div>
-                    <div
-                      className={`selectable max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-soft ${
-                        line.speaker === "host"
-                          ? "bg-accent-softer text-ink"
-                          : "border border-edge bg-card text-ink"
-                      }`}
-                    >
-                      {line.text}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-8 rounded-card border border-edge bg-card p-5 shadow-soft">
+              {/* Audio first: under a long script, "Generate audio" was out of view. */}
+              <div className="mt-10 rounded-card border border-edge bg-card p-5 shadow-soft">
                 <div className="flex items-center gap-2">
                   <Play className="size-4.5 text-accent" />
                   <h3 className="font-display font-bold">Audio</h3>
@@ -318,9 +289,39 @@ export default function PodcastPanel({ note }: { note: Note }) {
                 ) : (
                   <p className="mt-3 text-sm text-ink-faint">
                     Audio generation needs an OpenAI key or local Kokoro
-                    voices — the script is ready to read above.
+                    voices — the script is ready to read below.
                   </p>
                 )}
+              </div>
+
+              <div className="mt-8 flex flex-col gap-4">
+                {podcast.script.map((line, i) => (
+                  <div
+                    key={i}
+                    className={`flex items-start gap-3 ${
+                      line.speaker === "guest" ? "flex-row-reverse" : ""
+                    }`}
+                  >
+                    <div
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold ${
+                        line.speaker === "host"
+                          ? "bg-accent-soft text-accent"
+                          : "bg-card-hover text-ink-dim"
+                      }`}
+                    >
+                      {line.speaker === "host" ? "H" : "G"}
+                    </div>
+                    <div
+                      className={`selectable max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-soft ${
+                        line.speaker === "host"
+                          ? "bg-accent-softer text-ink"
+                          : "border border-edge bg-card text-ink"
+                      }`}
+                    >
+                      {line.text}
+                    </div>
+                  </div>
+                ))}
               </div>
             </>
           )}

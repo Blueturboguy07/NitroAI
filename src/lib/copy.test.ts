@@ -60,7 +60,7 @@ describe("publik copy rule", () => {
   it("contract §12: the one justification sentence and the plan CTA live in publikCopy.ts and nowhere invents a pricing claim", () => {
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
     expect(text).toContain(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from a plan or pack you choose to buy.",
+      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.",
     );
     expect(text).toContain('"Link this computer & pick a plan"');
     expect(text).toContain('"Pick a plan"');
@@ -76,17 +76,26 @@ describe("publik copy rule", () => {
     expect(why).not.toMatch(/OpenAI|Anthropic|Google|Gemini|GPT|Claude/);
   });
 
-  it("migration 0059: nothing promises free use on a new computer; the $0.05 link grant is written once, in publikCopy.ts", () => {
+  it("no link starter since Nov 15 2026: no text promises $0.05, $0.25, a first credit or free use with no card; only the 7-day free trial is named", () => {
     for (const f of [...publikFacing, path.join(root, "README.md")]) {
       const text = fs.readFileSync(f, "utf8");
       expect(text, f).not.toMatch(/free starter usage|starts with free|small free (starter )?balance|keeps? the free starter|no account (or key )?needed/i);
-    }
-    for (const f of publikFacing.filter((f) => !f.endsWith("publikCopy.ts"))) {
-      expect(fs.readFileSync(f, "utf8"), f).not.toMatch(/\$0\.05\b/);
+      // Blind test r2 (problem 2): "$0.05 of free use" was false; a new account got $0.00.
+      expect(text, f).not.toMatch(/\$0\.05\b|LINK_FREE_USE|no card is asked for/);
+      // Founder, Dec 12 2026 (later update): the first credit is not active; name only the trial.
+      expect(text, f).not.toMatch(/\$0\.25\b|first credit|FIRST_CREDIT|free use with no card/i);
     }
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
-    expect(text).toContain('export const LINK_FREE_USE = "$0.05";');
-    expect(text).toContain("A new computer starts at $0.00 and no card is asked for");
+    expect(text).toContain("export const FREE_TRIAL = \"the 7-day free trial (a card is needed)\"");
+    expect(text).toContain("A new computer starts at $0.00.");
+  });
+
+  /* Blind test r2, problems 20 and 47: Settings used "pulled", "wired up" and
+     model tags, and did not say that the small local model can be wrong. */
+  it("Settings' local panel: plain words, and a warning that a small model can get facts wrong", () => {
+    const text = fs.readFileSync(path.join(root, "src/pages/Settings.tsx"), "utf8");
+    expect(text).not.toMatch(/already pulled|wired up|Chat model|Ollama isn't reachable/);
+    expect(text).toContain("A small model on this computer can get facts wrong.");
   });
 
   it("no page claims the key lives in the system keychain", () => {

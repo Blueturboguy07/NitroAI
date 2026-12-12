@@ -235,6 +235,25 @@ describe("the module", () => {
     expect(again.choice).toBe("publik");
   });
 
+  /* Blind test r2, problem 19 (2 Linux sessions): the browser did not open, and the waiting
+     screen gave no link to copy. After the first press the screen carries the sign-in link. */
+  it("ensureSignedIn(): after Sign in with publik, the waiting screen shows the link to copy", async () => {
+    const screens = [];
+    const ui = {
+      show(screen) {
+        screens.push(screen);
+        if (screens.length === 2) publik.wallet = walletBody({ claim_state: "claimed", account: { handle: "mann" } });
+        return Promise.resolve("sign_in");
+      },
+      openUrl() {},
+      close() {},
+    };
+    await mod.ensureSignedIn(ui);
+    expect(screens[0].link).toBeUndefined();
+    expect(screens[1].link).toBe(CLAIM_URL);
+    expect(screens[1].note).toMatch(/copy this link/i);
+  });
+
   it("ensureSignedIn(): a signed-in person with no plan and no balance sees no screen", async () => {
     await mod.provision(); // signed in on an earlier start, no choice stored
     publik.wallet = walletBody({ claim_state: "claimed", plan: { kind: "none", label: null }, balance_micros: 0 });

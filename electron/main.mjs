@@ -14,7 +14,7 @@
  * nothing; developers can run the exact same server with `npm run serve`.
  */
 
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,8 @@ import { ensureSignedIn, hasAppToken } from "../server/publik.mjs";
 import { electronGateUI } from "./publik-gate.mjs";
 import { CRASH_LOG_NAME, createCrashLog, installCrashHandlers } from "./crashLog.mjs";
 import { armQuit, guardWindow, shouldQuitWhenAllClosed } from "./lifecycle.mjs";
-import { isTestRun, openSplash, takeSingleInstance } from "./startup.mjs";
+import { isTestRun, openSplash, startPickersInDocuments, takeSingleInstance } from "./startup.mjs";
+import { registerPdfExport } from "./exportPdf.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Signed self-updates (publik-updater.cjs, docs/updates.md). The updater files
@@ -103,6 +104,16 @@ async function ensureServer() {
   return serverInfo;
 }
 
+/* The app's own page: the local server's address (it can change when the
+   server is restarted). Only this page may use the window's bridge. */
+function isAppPage(url) {
+  try {
+    return Boolean(serverInfo) && new URL(url).origin === new URL(serverInfo.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 /* Poll health; if the server is gone, restart it and reload the window so the
    user never sees a blank/broken page. */
 function startHealthWatch() {
@@ -131,9 +142,14 @@ async function createWindow() {
     minHeight: 620,
     backgroundColor: "#faf7f5",
     title: "NitroAI",
+    // Linux: the window and the taskbar showed a blank icon (blind test r2,
+    // problem 46). macOS and Windows take the icon from the app bundle.
+    ...(process.platform === "linux" ? { icon: path.join(__dirname, "icon.png") } : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      // One bridge: "Export PDF" saves a file (exportPdf.mjs). Nothing else.
+      preload: path.join(__dirname, "main-preload.cjs"),
     },
   });
 
@@ -174,6 +190,11 @@ app.whenReady().then(async () => {
     // proof and exits instead: nothing below starts.
     testHook = startUpdates({ slug: "nitroai", appName: "NitroAI" }).testHook;
     if (testHook) return;
+
+    // Windows: the first file picker opens in Documents, not the program folder.
+    startPickersInDocuments();
+    // "Export PDF": a Save box and a file, never the Print box.
+    registerPdfExport({ ipcMain, BrowserWindow, dialog, app, isAppPage, log: (kind, err) => crashLog.write(kind, err) });
 
     // Every publik app opens with Sign in with publik. The gate window shows
     // until this computer is signed in (no pay screen: the choice is "publik"

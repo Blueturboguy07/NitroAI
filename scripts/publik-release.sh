@@ -11,14 +11,14 @@
 #      than package.json and every release, the tag vX.Y.Z is free (local, remote, no release yet).
 #   2. bump: package.json and package-lock.json (its two version fields). Nothing else carries the version.
 #      One commit, pushed to main; then the tag vX.Y.Z, pushed. No force push.
-#   3. CI: the tag starts .github/workflows/release.yml. It builds the mac apps (arm64, x64), signs them with
+#   3. CI: the tag starts .github/workflows/release.yml. It builds the universal mac app (arm64 + x86_64), signs it with
 #      the Developer ID (hardened runtime, build-resources/entitlements.mac.plist; electron-builder signs the
 #      inner binaries first), notarizes and staples them, builds and notarizes + staples the dmgs, makes the
-#      zips, the Windows installer and the AppImage, puts them all on a DRAFT release, and then (update-feed.yml)
+#      zip, the Windows installer, the AppImage and the .deb, puts them all on a DRAFT release, and then (update-feed.yml)
 #      writes latest.yml / latest-mac.yml with absolute GitHub URLs and signs them with the publik update key.
 #      The script waits for it (a failed run: its failed jobs are run again once; a missing feed: update-feed.yml).
 #   4. verify, on this Mac, from the draft (each file downloaded, checked and deleted before the next one):
-#      exactly the 10 expected files; the feed signatures with the app's own verifier and public key; feed
+#      exactly the expected files; the feed signatures with the app's own verifier and public key; feed
 #      version, app slug, absolute URLs, sizes and sha512 = the files; GitHub's sha256 of every file; in each mac
 #      zip and dmg: Info.plist version, bundle ID, arch, codesign --verify --deep --strict, Developer ID
 #      authority + team, hardened runtime, the entitlements, the designated requirement, spctl ("Notarized
@@ -45,12 +45,15 @@ DEV_ID="Developer ID Application: Mann Bellani ($TEAM_ID)"
 RELEASE_BRANCH=main
 RELEASE_WORKFLOW=release.yml
 FEED_WORKFLOW=update-feed.yml
-MAC_ZIPS="NitroAI-mac-arm64.zip NitroAI-mac-x64.zip"
-MAC_DMGS="NitroAI-mac-arm64.dmg NitroAI-mac-x64.dmg"
+# One universal Mac file (arm64 + x86_64) since 0.2.13: the page and the updater need no processor check.
+MAC_ZIPS="NitroAI-mac-universal.zip"
+MAC_DMGS="NitroAI-mac-universal.dmg"
 WIN_EXE=NitroAI-Setup-Windows.exe
 LINUX_APPIMAGE=NitroAI-Linux-x86_64.AppImage
+LINUX_DEB=NitroAI-Linux-x86_64.deb
 FEEDS="latest.yml latest-mac.yml"
-EXPECTED_ASSETS="$MAC_ZIPS $MAC_DMGS $WIN_EXE $LINUX_APPIMAGE latest.yml latest.yml.sig latest-mac.yml latest-mac.yml.sig"
+EXPECTED_ASSETS="$MAC_ZIPS $MAC_DMGS $WIN_EXE $LINUX_APPIMAGE $LINUX_DEB latest.yml latest.yml.sig latest-mac.yml latest-mac.yml.sig"
+EXPECTED_COUNT="$(printf '%s\n' $EXPECTED_ASSETS | grep -c .)"
 EXPECTED_DR="identifier \"$BUNDLE_ID\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = $TEAM_ID"
 CI_TIMEOUT_MIN=120
 
@@ -259,7 +262,7 @@ have="$(cut -f1 "$WORK/assets.tsv" | sort | tr '\n' ' ')"
 want="$(printf '%s\n' $EXPECTED_ASSETS | sort | tr '\n' ' ')"
 [ "$have" = "$want" ] || die "the release files are not the expected ones. Have: $have Want: $want"
 awk -F'\t' '$3 != "uploaded" || $2 == 0 { bad = bad " " $1 } END { if (bad) { print "not uploaded or empty:" bad; exit 1 } }' "$WORK/assets.tsv" || die "a release file is incomplete"
-ok "the release holds exactly the 10 expected files, all uploaded"
+ok "the release holds exactly the $EXPECTED_COUNT expected files, all uploaded"
 asset_field() { awk -F'\t' -v n="$1" -v c="$2" '$1 == n { print $c }' "$WORK/assets.tsv"; }
 download() { # name -> path (one file at a time; the caller deletes it). By asset ID: works for a draft too.
   rm -rf "$WORK/bin"; mkdir -p "$WORK/bin"
@@ -338,7 +341,7 @@ console.log(`${p.version} ${state} ${p.publikUpdaterTest === true ? 'TEST-BUILD'
 JS
 }
 
-check_app() { # app path, arch (arm64|x64), what -> prints the CDHash
+check_app() { # app path, arch (arm64|x64|universal), what -> prints the CDHash
   local app="$1" arch="$2" what="$3" plist v id archs dv dr ent assess cdh pkg
   plist="$app/Contents/Info.plist"
   v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
@@ -346,8 +349,9 @@ check_app() { # app path, arch (arm64|x64), what -> prints the CDHash
   [ "$v" = "$VERSION" ] || die "$what: Info.plist version $v, not $VERSION"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = "$VERSION" ] || die "$what: CFBundleVersion is not $VERSION"
   [ "$id" = "$BUNDLE_ID" ] || die "$what: bundle ID $id"
-  archs="$(lipo -archs "$app/Contents/MacOS/$APP_NAME")"
-  [ "$archs" = "$([ "$arch" = x64 ] && echo x86_64 || echo arm64)" ] || die "$what: the binary is $archs"
+  archs="$(lipo -archs "$app/Contents/MacOS/$APP_NAME" | tr ' ' '\n' | sort -r | tr '\n' ' ' | sed 's/ $//')"
+  case "$arch" in x64) want_archs=x86_64 ;; universal) want_archs="x86_64 arm64" ;; *) want_archs=arm64 ;; esac
+  [ "$archs" = "$want_archs" ] || die "$what: the binary is $archs, not $want_archs"
   codesign --verify --deep --strict "$app" 2>"$WORK/codesign.err" || die "$what: codesign --verify --deep --strict: $(cat "$WORK/codesign.err")"
   dv="$(codesign -dvv "$app" 2>&1)"
   printf '%s\n' "$dv" | grep -qx "Authority=$DEV_ID" || die "$what: not signed by $DEV_ID"
@@ -415,6 +419,12 @@ f="$(download "$LINUX_APPIMAGE")"
 [ "$(head -c 4 "$f" | xxd -p)" = 7f454c46 ] || die "$LINUX_APPIMAGE is not an ELF file"
 rm -f "$f"
 ok "$LINUX_APPIMAGE: size and sha256 match; ELF (no updater on Linux)"
+
+need_disk $(( $(asset_field "$LINUX_DEB" 2) + 104857600 )) "$LINUX_DEB"
+f="$(download "$LINUX_DEB")"
+[ "$(head -c 8 "$f")" = '!<arch>' ] || [ "$(head -c 7 "$f")" = '!<arch>' ] || die "$LINUX_DEB is not a Debian package (ar archive)"
+rm -f "$f"
+ok "$LINUX_DEB: size and sha256 match; Debian package"
 
 # The app token on Windows and Linux: the build job says whether it had it (the token is not printed).
 [ -n "$CI_RUN" ] || die "no $RELEASE_WORKFLOW run for $TAG: cannot check the app token of the Windows and Linux builds"

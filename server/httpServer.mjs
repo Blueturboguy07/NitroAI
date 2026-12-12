@@ -6,7 +6,8 @@
  *   GET  /api/local/status         → Ollama provisioning state
  *   POST /api/local/setup          → SSE stream that installs/starts/pulls Ollama
  *   *    /api/lecture/*            → "Trim the solve-time gaps": download, cut, play (see lecture.mjs)
- *   POST /api/explainer/render     → slides + voice → one .mp4 (see explainer.mjs)
+ *   *    /api/explainer/*          → "Explainer video": status, prepare (gets ffmpeg before the paid
+ *                                    voice), render (slides + voice → one .mp4); see explainer.mjs
  *   *    /api/publik/*              → publik API credential + streaming proxy (see publikProxy.mjs),
  *                                    and the library backup under /api/publik/backup (see publikBackup.mjs)
  *
@@ -31,6 +32,7 @@ import { refuseLocalRequest, sendRefused } from "./localGuard.mjs";
 import { checkYoutubeLink } from "./youtubeLink.mjs";
 import { createLectureHandler } from "./lecture.mjs";
 import { createExplainerHandler } from "./explainer.mjs";
+import { cleanOldFfmpeg } from "./ffmpeg.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -239,8 +241,9 @@ export const STABLE_PORTS = [41763, 41764, 41765, 41766, 41767, 41768, 41769, 41
    `fetchPage` — { maxBytes?, timeoutMs?, resolve?, allowHosts? } for
    /api/fetch-page (tests only; see fetchPage.mjs).
    `mediaDir` — where the trimmed lecture videos are kept; `lecture` —
-   { ffmpeg?, ytdlp?, trim? } for /api/lecture/* (tests only; see lecture.mjs);
-   `explainer` — { ffmpeg?, render? } for /api/explainer/* (tests only);
+   { ffmpeg?, ffmpegTool?, ytdlp?, trim? } for /api/lecture/* (tests only; see lecture.mjs);
+   `explainer` — { ffmpeg?, ffmpegTool?, render? } for /api/explainer/* (tests only).
+   Both get `binDir`: the pinned ffmpeg is downloaded there (ffmpeg.mjs);
    `onError` — gets every error a request (or the server) had; the desktop
    shell writes it to its crash log. */
 export function startServer({ distDir, binDir, mediaDir, port = 0, ports, host = "127.0.0.1", publik = {}, fetchPage = {}, lecture = {}, explainer = {}, onError = () => {} } = {}) {
@@ -255,10 +258,14 @@ export function startServer({ distDir, binDir, mediaDir, port = 0, ports, host =
   const candidates = Array.isArray(ports) && ports.length ? ports : [port];
   const handlePublik = createPublikHandler(publik);
   const handleLecture = createLectureHandler({ ...lecture, binDir, mediaDir });
-  const handleExplainer = createExplainerHandler({ ...explainer, mediaDir });
+  const handleExplainer = createExplainerHandler({ ...explainer, binDir, mediaDir });
   // Startup: the old unversioned bin/yt-dlp (v0.2.1, v0.2.2) is never run.
-  // Delete it now (see ytdlp.mjs).
-  if (binDir) cleanOldYtdlp(binDir);
+  // Delete it now (see ytdlp.mjs). The same for other ffmpeg versions and
+  // partial ffmpeg downloads (ffmpeg.mjs).
+  if (binDir) {
+    cleanOldYtdlp(binDir);
+    cleanOldFfmpeg(binDir);
+  }
 
   // Nothing may throw out of this listener: in the desktop app that is an
   // uncaught exception in the Electron main process.

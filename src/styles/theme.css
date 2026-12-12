@@ -187,3 +187,13 @@ textarea,
 .katex {
   font-size: 1.02em;
 }
+/* Chat answers wrap to the panel's width: a long display formula breaks at
+   its arrows and = signs (KaTeX keeps it on one line), and a long word or
+   link breaks too. Before, the line ran off the right edge of the Assistant
+   panel with a sideways scroll bar (blind test r2). */
+.prose-nitro {
+  overflow-wrap: break-word;
+}
+.prose-nitro .katex-display > .katex {
+  white-space: normal;
+}

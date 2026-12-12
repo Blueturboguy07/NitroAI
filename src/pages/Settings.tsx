@@ -20,7 +20,7 @@ import {
 } from "../lib/engine/keys";
 import { createEngine } from "../lib/engine";
 import { localSetupStatus } from "../lib/localSetup";
-import { fetchPublikStatus } from "../lib/publik";
+import { fetchPublikStatus, getBalance, subscribeBalance } from "../lib/publik";
 import { DISCLOSURE_VERSION, otherWays, settings as publikCopy } from "../lib/publikCopy";
 import LocalSetupModal from "../components/LocalSetupModal";
 import PublikSettings from "../components/PublikSettings";
@@ -28,11 +28,9 @@ import BackupSettings from "../components/BackupSettings";
 import { backupCopy } from "../lib/libraryBackup";
 import { exportMarkdown, downloadText } from "../lib/export";
 import type { EngineMode } from "../lib/types";
+import { dataFolderFor } from "../lib/platform";
 
-const DATA_FOLDER =
-  typeof navigator !== "undefined" && navigator.platform.startsWith("Win")
-    ? "%APPDATA%\\NitroAI"
-    : "~/Library/Application Support/NitroAI";
+const DATA_FOLDER = dataFolderFor();
 
 /* The embedding model is never chat-selectable, so it's filtered out of the
    "already downloaded" list below. */
@@ -43,15 +41,18 @@ const DEFAULT_CHAT_MODEL = "qwen2.5:3b";
    hasn't pulled anything yet. Picking one that isn't downloaded triggers the
    normal setup flow, scoped to just that model. */
 const RECOMMENDED_MODELS: { id: string; label: string; note: string }[] = [
-  { id: "qwen2.5:3b", label: "Qwen 2.5 3B", note: "Default · ~2 GB · fastest, smallest context" },
+  { id: "qwen2.5:3b", label: "Qwen 2.5 3B", note: "Default · ~2 GB · fastest" },
   { id: "qwen2.5:7b", label: "Qwen 2.5 7B", note: "~4.7 GB · stronger reasoning" },
-  { id: "llama3.1:8b", label: "Llama 3.1 8B", note: "~4.9 GB · much larger context window" },
+  { id: "llama3.1:8b", label: "Llama 3.1 8B", note: "~4.9 GB · reads longer notes" },
   { id: "phi4:14b", label: "Phi-4 14B", note: "~9 GB · best quality, needs a capable machine" },
 ];
 
 export default function Settings() {
   const { prefs, savePrefs, repo, engine } = useApp();
   const [key, setKey] = useState("");
+  // The linked publik account's handle (problem 42); PublikSettings loads the wallet.
+  const [handle, setHandle] = useState(getBalance().handle);
+  useEffect(() => subscribeBalance((b) => setHandle(b.handle)) as () => void, []);
   /* Whether this build can offer publik API at all (a token baked in at build
      time, an existing credential, or PUBLIK_API_KEY). Forks and dev builds
      without one never see the publik panel. */
@@ -119,7 +120,7 @@ export default function Settings() {
     savePrefs({ ...prefs, mode });
   }
 
-  /* Switch the active local model. If it's already pulled, this is instant —
+  /* Switch the active local model. If it is already on this computer, this is instant —
      no download, no setup modal, just a preference update (this is the "at
      least respect an existing pull" path). If it isn't pulled yet, run the
      normal setup flow scoped to just this model. */
@@ -205,16 +206,20 @@ export default function Settings() {
 
   const localPanel = (
     <div className="mt-5 rounded-xl border border-edge bg-panel p-4">
-      <p className="text-sm font-semibold">Local model</p>
+      <p className="text-sm font-semibold">AI model on this computer</p>
       <p className="mt-1 text-sm text-ink-faint">
-        Note generation, flashcards, quizzes, and chat run on this device
-        via Ollama. Pick any model you've already pulled, or download a
-        different one — your choice is remembered, so NitroAI won't ask
-        you to download a model again next time.
+        Notes, flashcards, quizzes and chat run with an AI model on this
+        computer (the free program Ollama). Pick a model that is already on
+        this computer, or download another one. NitroAI remembers your choice.
+      </p>
+      {/* Blind test r2, problem 20: the small default model stated wrong facts. */}
+      <p className="mt-2 text-sm text-ink-faint">
+        A small model on this computer can get facts wrong. Check the facts
+        that matter, or use publik API for better answers.
       </p>
 
       <label className="mt-3 block">
-        <span className="text-xs font-semibold text-ink-faint">Chat model</span>
+        <span className="text-xs font-semibold text-ink-faint">AI model</span>
         <select
           value={activeModel}
           onChange={(e) => chooseModel(e.target.value)}
@@ -243,14 +248,17 @@ export default function Settings() {
         </select>
       </label>
       <p className="mt-2 text-xs text-ink-faint">
-        Currently using <span className="font-semibold text-ink">{activeModel}</span>.
-        Speech-to-text (Whisper) and podcast voices (Kokoro) aren't wired up
-        locally yet — those need a cloud key.
+        Now using{" "}
+        <span className="font-semibold text-ink">
+          {RECOMMENDED_MODELS.find((r) => r.id === activeModel)?.label ?? activeModel}
+        </span>
+        . Audio transcription and podcast voices do not work in Local mode
+        yet. They need publik API or your own key.
       </p>
       {localModels.length === 0 && (
         <p className="mt-2 text-xs font-semibold text-danger-ink">
-          Ollama isn't reachable right now — make sure it's running, then
-          reopen Settings.
+          The AI program on this computer (Ollama) does not answer. Start
+          Ollama, then open Settings again.
         </p>
       )}
     </div>
@@ -270,7 +278,7 @@ export default function Settings() {
           <div className="-mt-10 flex flex-col items-center px-6 pb-6">
             <div className="relative">
               <div className="flex size-20 items-center justify-center rounded-full border-4 border-card bg-accent-softer font-display text-2xl font-bold text-accent">
-                N
+                {handle ? handle.charAt(0).toUpperCase() : "N"}
               </div>
               <button
                 className="absolute -bottom-1 -left-1 rounded-full border border-edge bg-card p-1.5 text-ink-dim shadow-soft hover:text-ink"
@@ -280,7 +288,7 @@ export default function Settings() {
               </button>
             </div>
             <div className="mt-3 flex items-center gap-2">
-              <span className="font-display text-xl font-bold">You</span>
+              <span className="font-display text-xl font-bold">{handle ? `@${handle}` : "You"}</span>
               <Pencil className="size-3.5 text-ink-faint" />
             </div>
             <span className="text-sm text-ink-faint">

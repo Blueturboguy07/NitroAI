@@ -61,7 +61,10 @@ function middleware(): Connect.NextHandleFunction {
     binDir: CACHE_DIR,
     mediaDir: path.join(CACHE_DIR, "..", "nitroai-lectures"),
   });
-  const handleExplainer: typeof handleLecture = createExplainerHandler({ mediaDir: path.join(CACHE_DIR, "..", "nitroai-lectures") });
+  const handleExplainer: typeof handleLecture = createExplainerHandler({
+    binDir: CACHE_DIR,
+    mediaDir: path.join(CACHE_DIR, "..", "nitroai-lectures"),
+  });
   return (req, res: ServerResponse, next) => {
     const reqUrl = new URL(req.url ?? "/", "http://localhost");
     if (reqUrl.pathname.startsWith("/api/lecture/") || reqUrl.pathname.startsWith("/api/explainer/")) {

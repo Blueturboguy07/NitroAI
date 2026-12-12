@@ -169,7 +169,7 @@ export async function ensureSignedIn(ui = terminalUI()) {
     process.exit(0);
     await new Promise(() => {});
   }
-  let signNote = null, signPoll = true;
+  let signNote = null, signPoll = true, signLink = null;
   for (;;) {
     let c, r;
     try {
@@ -184,8 +184,17 @@ export async function ensureSignedIn(ui = terminalUI()) {
     const w = r.wallet;
     if (!w) { await ask(ui, gateScreen("unreachable", null, null, r.message ?? undefined)); continue; }
     if (w.claim_state !== "claimed") {
-      const a = await ask(ui, gateScreen("sign_in", w, signNote), c.key, signPoll ? (x) => x.claim_state === "claimed" : undefined);
-      if (a === "sign_in") { ui.openUrl(w.claim_url ?? c.claim_url ?? `${ORIGIN}/wallet`); signNote = "Waiting for you to sign in in your browser."; signPoll = true; }
+      // NitroAI: after the first press the screen also carries the sign-in link, so a person whose
+      // browser did not open can copy it (blind test r2, problem 19). The gate window shows it with
+      // a "Copy link" button (electron/publik-gate.mjs); the terminal UI prints it.
+      const screen = { ...gateScreen("sign_in", w, signNote), ...(signLink ? { link: signLink } : {}) };
+      const a = await ask(ui, screen, c.key, signPoll ? (x) => x.claim_state === "claimed" : undefined);
+      if (a === "sign_in") {
+        signLink = w.claim_url ?? c.claim_url ?? `${ORIGIN}/wallet`;
+        ui.openUrl(signLink);
+        signNote = "Waiting for you to sign in in your browser. If no browser page opened, copy this link into your browser:";
+        signPoll = true;
+      }
       if (a === "timeout") { signNote = "No sign-in after 10 minutes. Click Sign in with publik to try again."; signPoll = false; }
       continue;
     }
@@ -212,7 +221,7 @@ export async function selfTest() {
 export function terminalUI() {
   return {
     async show(s, signal) {
-      console.log(`\n${s.title}\n${s.body}${s.note ? `\n${s.note}` : ""}\n${s.buttons.map((b, i) => `  ${i + 1}. ${b.label}`).join("\n")}`);
+      console.log(`\n${s.title}\n${s.body}${s.note ? `\n${s.note}` : ""}${s.link ? `\n${s.link}` : ""}\n${s.buttons.map((b, i) => `  ${i + 1}. ${b.label}`).join("\n")}`);
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
         for (;;) {

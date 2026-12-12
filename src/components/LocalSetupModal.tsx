@@ -1,10 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { Cpu, Loader2, TriangleAlert } from "lucide-react";
-import { runLocalSetup, type DesiredModels, type LocalSetupEvent } from "../lib/localSetup";
+import {
+  isMacComputer,
+  runLocalSetup,
+  setupDetailText,
+  setupSizeNote,
+  setupStepText,
+  type DesiredModels,
+} from "../lib/localSetup";
+
+/* An error text with its web addresses as links (the Ollama download page).
+   A link opens in the browser: the desktop window sends http(s) links there. */
+function withLinks(text: string) {
+  return text.split(/(https?:\/\/[^\s,;)]*[^\s,;).])/).map((part, i) =>
+    i % 2 === 1 ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
 
 /* Progress UI for provisioning the local engine. Runs the setup stream once on
    mount; calls onDone when the local AI is ready, or surfaces an error with a
-   retry. Shown only after the user has chosen the local engine.
+   retry. Shown only after the user has chosen the local engine. Cancel (and
+   Escape) closes the box at any time: onCancel.
 
    `models` requests a specific chat/embed model (from a picker, or one already
    chosen in a prior session) instead of always pulling the hardcoded default.
@@ -27,6 +49,17 @@ export default function LocalSetupModal({
   const [attempt, setAttempt] = useState(0);
   const started = useRef(false);
   const provisionedChatModel = useRef<string | undefined>(undefined);
+  /* The app installs the AI program by itself on a Mac only; elsewhere the
+     person installs Ollama first (the error below says how). */
+  const mac = isMacComputer();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
 
   useEffect(() => {
     started.current = false;
@@ -35,27 +68,11 @@ export default function LocalSetupModal({
     if (started.current) return;
     started.current = true;
 
-    const label = (e: LocalSetupEvent): string => {
-      switch (e.phase) {
-        case "installing":
-          return "Setting up the local AI runtime…";
-        case "starting":
-          return "Starting the local AI runtime…";
-        case "pulling":
-          return e.model ? `Downloading model ${e.model}…` : "Downloading models…";
-        case "ready":
-        case "done":
-          return "Local AI is ready.";
-        default:
-          return e.message || "Working…";
-      }
-    };
-
     runLocalSetup(
       (e) => {
-        setMessage(label(e));
+        setMessage(setupStepText(e, models?.embedModel));
         setPercent(typeof e.percent === "number" ? e.percent : null);
-        setDetail(e.model && e.message && e.message !== e.model ? `${e.model} · ${e.message}` : "");
+        setDetail(setupDetailText(e));
         if (e.phase === "done" && e.chat) provisionedChatModel.current = e.chat;
       },
       controller.signal,
@@ -80,13 +97,13 @@ export default function LocalSetupModal({
               <TriangleAlert className="size-6 text-danger-ink" />
               <h2 className="font-display text-xl font-bold">Couldn't set up local AI</h2>
             </div>
-            <p className="mt-3 text-sm text-ink-dim">{error}</p>
+            <p className="mt-3 text-sm text-ink-dim">{withLinks(error)}</p>
             <div className="mt-6 flex gap-3">
               <button
                 onClick={onCancel}
                 className="flex-1 rounded-xl bg-panel py-3 font-display font-semibold text-ink-dim hover:bg-card-hover"
               >
-                Use a cloud key instead
+                Cancel
               </button>
               <button
                 onClick={() => setAttempt((a) => a + 1)}
@@ -104,7 +121,9 @@ export default function LocalSetupModal({
               </span>
               <div>
                 <h2 className="font-display text-lg font-bold">Setting up local AI</h2>
-                <p className="text-xs text-ink-faint">One-time download. Nothing to install by hand.</p>
+                <p className="text-xs text-ink-faint">
+                  {mac ? "One-time download. Nothing to install by hand." : "One-time download."}
+                </p>
               </div>
             </div>
 
@@ -122,9 +141,12 @@ export default function LocalSetupModal({
                 />
               </div>
             )}
-            <p className="mt-5 text-xs text-ink-faint">
-              This can take a few minutes on the first run while the model downloads.
-            </p>
+            <p className="mt-5 text-xs text-ink-faint">{setupSizeNote(models?.chatModel, mac)}</p>
+            <div className="mt-4 flex justify-end">
+              <button onClick={onCancel} className="text-sm font-semibold text-ink-dim hover:text-ink">
+                Cancel
+              </button>
+            </div>
           </>
         )}
       </div>

@@ -134,6 +134,12 @@ export function quizSystem(opts: {
     "the exact answer, and correctIndex is 0; write the question with a ___ blank.",
     "correctIndex is the 0-based index of the correct option. Every question needs",
     "a one-sentence explanation of why the answer is correct. Tag each with a topic.",
+    // Blind test r2, problem 40: questions that asked two things, had no right
+    // option, gave the answer away, or repeated another question.
+    "Each question asks exactly one thing, and exactly one option is correct.",
+    "The correct answer must be among the options, and the explanation must agree",
+    "with correctIndex. Never put the answer in the question text. Never repeat a",
+    "question. Write formulas in normal written form (CO2, H2O, NAD+).",
   ].join("\n");
 }
 
@@ -242,10 +248,16 @@ export function explainerSystem(): string {
     "slides, each with a voice-over. Teach the key ideas in order, accurately,",
     "for a student who has not read the source.",
     "For EACH slide give: `title` (at most 8 words); `bullets` (2 to 4 short",
-    "points, at most 12 words each, plain text, no markdown, no LaTeX: write",
-    "math in words or simple symbols); `narration` (what the voice says while",
-    "the slide shows: 2 to 4 full sentences, at most 70 words, written for",
-    "text-to-speech: spell out symbols, equations and abbreviations in words).",
+    "points, at most 12 words each, plain text, no markdown, no LaTeX);",
+    "`narration` (what the voice says while the slide shows: 2 to 4 full",
+    "sentences, at most 70 words).",
+    "The title and the bullets are READ on screen: use the normal written form,",
+    "as in a textbook: formulas, symbols and numbers as written, e.g. CO2, H2O,",
+    "NAD+, ATP, 30-32 ATP, 37 °C (never \"CO two\", \"NAD-plus\" or",
+    "\"thirty to thirty-two\").",
+    "The narration is HEARD (text-to-speech): use the spoken form there only:",
+    "spell out symbols, formulas, numbers and abbreviations in words, e.g.",
+    "\"C O two\", \"thirty to thirty-two A T P\".",
     "The narration explains the bullets; it does not read them out.",
   ].join("\n");
 }

@@ -40,20 +40,23 @@ export default function CreateNoteModal({
   const [refused, setRefused] = useState<string[]>([]);
   /* "Trim the solve-time gaps" (YouTube links only, off by default). */
   const [trim, setTrim] = useState(false);
-  /* Why the trim cannot run here (no ffmpeg, no local server); null: it can. */
+  /* Why the trim cannot run here (no ffmpeg and none to get, no local
+     server); null: it can. With no ffmpeg on this computer, the local server
+     gets it on the first trim, so that is not a problem. */
   const [trimProblem, setTrimProblem] = useState<string | null>(null);
   const { icon: Icon, iconBg } = meta[source];
   const youtube = source === "link" && isYoutube(url.trim());
   const trimOn = trim && youtube;
   const ready = (source === "link" ? url.trim().length > 0 : files.length > 0) && !(trimOn && trimProblem);
 
-  // The trim needs ffmpeg on this computer: say so before the long job starts.
+  // The trim needs ffmpeg: say so before the long job starts when this
+  // computer has none and the local server cannot get it.
   useEffect(() => {
     if (!trimOn) return;
     let alive = true;
     void lectureStatus().then((s) => {
       if (!alive) return;
-      setTrimProblem(s === null ? NO_LOCAL_SERVER_MESSAGE : s.ffmpeg ? null : s.message || "Trimming a video needs ffmpeg on this computer.");
+      setTrimProblem(s === null ? NO_LOCAL_SERVER_MESSAGE : s.ffmpeg || s.canDownload ? null : s.message || "Trimming a video needs ffmpeg on this computer.");
     });
     return () => {
       alive = false;
@@ -156,6 +159,7 @@ export default function CreateNoteModal({
               label="Drag documents here, or click to upload (PDF, Word .docx, .txt, .md)"
               accept={DOCUMENT_ACCEPT}
               onAdd={(added) => void addFiles(added)}
+              onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
               files={files}
             />
             <Refused messages={refused} />
@@ -188,6 +192,7 @@ export default function CreateNoteModal({
               label="Drag an audio file here, or click to upload (MP3, WAV, M4A, etc.)"
               accept="audio/*,video/*"
               onAdd={(added) => void addFiles(added)}
+              onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
               files={files}
             />
             <Refused messages={refused} />
@@ -233,11 +238,13 @@ function Dropzone({
   accept,
   files,
   onAdd,
+  onRemove,
 }: {
   label: string;
   accept: string;
   files: File[];
   onAdd: (added: File[]) => void;
+  onRemove: (index: number) => void;
 }) {
   const [drag, setDrag] = useState(false);
 
@@ -272,10 +279,29 @@ function Dropzone({
         <Upload className="size-4" />
         {label}
       </span>
+      {/* The name of each file, so the person can check the pick (blind test
+          r2, problem 30: it said only "1 file selected"). */}
       {files.length > 0 && (
-        <span className="font-semibold text-ink">
-          {files.length} file{files.length > 1 ? "s" : ""} selected
-        </span>
+        <ul className="w-full max-w-sm space-y-1" aria-label="Selected files">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-card px-3 py-1.5 font-semibold text-ink">
+              <FileText className="size-4 shrink-0 text-ink-faint" />
+              <span className="min-w-0 flex-1 break-all text-left">{f.name}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${f.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onRemove(i);
+                }}
+                className="shrink-0 rounded p-0.5 text-ink-faint hover:text-ink"
+              >
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </label>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   ChevronsLeft,
@@ -9,6 +9,19 @@ import {
   Settings as SettingsIcon,
 } from "lucide-react";
 import { toggleTheme } from "../lib/theme";
+import { fetchPublikWallet, getBalance, subscribeBalance } from "../lib/publik";
+
+/* The signed-in publik account in the corner (blind test r2, problem 42: it
+   showed "You" and "N" for everybody). "You" stays when nobody is linked. */
+function useAccountHandle(): string | undefined {
+  const [handle, setHandle] = useState(getBalance().handle);
+  useEffect(() => {
+    const stop = subscribeBalance((b) => setHandle(b.handle));
+    if (!getBalance().handle) void fetchPublikWallet();
+    return () => void stop();
+  }, []);
+  return handle;
+}
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: Home },
@@ -17,6 +30,9 @@ const navItems = [
 
 export default function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
+  const handle = useAccountHandle();
+  const name = handle ? `@${handle}` : "You";
+  const initial = handle ? handle.charAt(0).toUpperCase() : "N";
 
   return (
     <div className="flex h-full bg-bg">
@@ -73,9 +89,9 @@ export default function AppShell() {
           </button>
           <div className="flex items-center gap-3 rounded-xl px-3 py-2.5">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-xs font-bold text-accent">
-              N
+              {initial}
             </div>
-            {!collapsed && <span className="truncate text-sm font-semibold">You</span>}
+            {!collapsed && <span className="truncate text-sm font-semibold" title={name}>{name}</span>}
           </div>
         </div>
       </aside>

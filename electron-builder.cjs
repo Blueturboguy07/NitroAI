@@ -26,6 +26,32 @@ const canNotarize =
   !!process.env.APPLE_APP_SPECIFIC_PASSWORD &&
   !!process.env.APPLE_TEAM_ID;
 
+// Windows: Azure Artifact Signing (owner decision, Dec 12 2026). Active ONLY
+// when all six secrets reach the build (the same names as Iris's
+// iris-release.yml). electron-builder then signs NitroAI.exe, the uninstaller
+// and the installer with its built-in Azure step (it reads AZURE_TENANT_ID,
+// AZURE_CLIENT_ID and AZURE_CLIENT_SECRET from the environment). Without them
+// the build is unsigned, as every release so far. publisherName must be the
+// subject name (CN) of the Azure certificate profile: set
+// AZURE_SIGNING_PUBLISHER when it is not "Mann Bellani".
+const AZURE_ENV = [
+  "AZURE_CLIENT_ID",
+  "AZURE_CLIENT_SECRET",
+  "AZURE_TENANT_ID",
+  "AZURE_SIGNING_ENDPOINT",
+  "AZURE_SIGNING_ACCOUNT",
+  "AZURE_SIGNING_PROFILE",
+];
+const canAzureSign = AZURE_ENV.every((k) => !!process.env[k]);
+const azureSignOptions = canAzureSign
+  ? {
+      publisherName: process.env.AZURE_SIGNING_PUBLISHER || "Mann Bellani",
+      endpoint: process.env.AZURE_SIGNING_ENDPOINT,
+      codeSigningAccountName: process.env.AZURE_SIGNING_ACCOUNT,
+      certificateProfileName: process.env.AZURE_SIGNING_PROFILE,
+    }
+  : undefined;
+
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: "com.nitroai.app",
@@ -37,7 +63,12 @@ module.exports = {
   // docs/updates.md) reads its cache folder name. The updater itself always
   // asks this URL, and trusts a feed only with a valid publik signature.
   publish: { provider: "generic", url: "https://publikhq.com/api/updates/nitroai/" },
-  files: ["dist/**", "server/**", "electron/**", "!**/*.map"],
+  // @napi-rs/canvas comes with pdfjs-dist for PDF drawing in Node. NitroAI
+  // reads PDFs in the window (pdfjs is bundled into dist/), so the native
+  // module is never loaded. It is left out: it is built for one processor
+  // only, and the universal Mac build refuses a native file that is the same
+  // in the x64 and arm64 halves.
+  files: ["dist/**", "server/**", "electron/**", "!**/*.map", "!**/node_modules/@napi-rs/**"],
   extraMetadata: {
     main: "electron/main.mjs",
     // Identifies this app build to publikhq.com so a fresh install can mint its
@@ -53,9 +84,17 @@ module.exports = {
   mac: {
     // The zip is what an update installs (Squirrel.Mac reads only a zip); the
     // dmg stays the download for a new install.
+    // ONE universal file (arm64 + x86_64) since 0.2.13 (owner decision, Dec 12
+    // 2026; blind test r2, problem 5: an Intel Mac got the arm64 dmg). The
+    // names stay NitroAI-mac-${arch}: NitroAI-mac-universal.dmg / .zip. The
+    // publik page then offers the one Mac file to every Mac, and
+    // electron-updater takes a file without "arm64" in its name when the feed
+    // has no arm64 file, on Apple silicon and on Intel alike. The app has no
+    // native module and no bundled helper binary: yt-dlp, ffmpeg and Ollama
+    // are fetched at run time for the processor in use (process.arch).
     target: [
-      { target: "dmg", arch: ["arm64", "x64"] },
-      { target: "zip", arch: ["arm64", "x64"] },
+      { target: "dmg", arch: ["universal"] },
+      { target: "zip", arch: ["universal"] },
     ],
     category: "public.app-category.education",
     artifactName: "NitroAI-mac-${arch}.${ext}",
@@ -75,8 +114,9 @@ module.exports = {
   win: {
     target: [{ target: "nsis", arch: ["x64"] }],
     artifactName: "NitroAI-Setup-Windows.${ext}",
-    // Windows Authenticode signing activates automatically when these are set.
-    // (WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD — see README.)
+    // Azure Artifact Signing when its six secrets are set (see AZURE_ENV
+    // above); unsigned otherwise.
+    ...(azureSignOptions ? { azureSignOptions } : {}),
   },
   nsis: {
     oneClick: false,
@@ -84,8 +124,20 @@ module.exports = {
     allowToChangeInstallationDirectory: true,
   },
   linux: {
-    target: ["AppImage"],
+    // AppImage + .deb (blind test r2, problem 1: the AppImage did not start on
+    // a stock Ubuntu 24.04, which has no libfuse2). The .deb installs with a
+    // double-click in the software center and adds the menu entry and icon
+    // (problem 46).
+    target: ["AppImage", "deb"],
     category: "Education",
     artifactName: "NitroAI-Linux-x86_64.${ext}",
+    // The .deb needs a maintainer with an e-mail address.
+    maintainer: "NitroAI contributors <Blueturboguy07@users.noreply.github.com>",
+    synopsis: "AI study notes, flashcards and quizzes",
   },
+  // The AppImage with the static runtime: it needs no libfuse2 (it uses the
+  // fusermount3 of fuse3, which Ubuntu 22.04+ and other current systems ship),
+  // and its AppRun adds --no-sandbox only where user namespaces are blocked.
+  // The legacy toolset ("0.0.0", the default) needs libfuse.so.2.
+  toolsets: { appimage: "1.0.3" },
 };

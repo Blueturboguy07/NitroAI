@@ -15,6 +15,7 @@ import { contentFor, generateFlashcards } from "../lib/generation";
 import { bucketOf, reviewCard, studyOrder, type Rating } from "../lib/study/fsrs";
 import { EngineError } from "../lib/engine/types";
 import { renderRichInline } from "../lib/markdown";
+import { Elapsed, LocalSlowNote } from "./WaitTime";
 import type { Flashcard, Note } from "../lib/types";
 
 const RATINGS: { rating: Rating; label: string; className: string }[] = [
@@ -48,11 +49,13 @@ function dueQueueOf(cards: Flashcard[]): Flashcard[] {
 }
 
 export default function FlashcardsView({ note }: { note: Note }) {
-  const { repo, engine } = useApp();
+  const { repo, engine, prefs } = useApp();
 
   const [loaded, setLoaded] = useState(false);
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [generating, setGenerating] = useState(false);
+  /* When the build started: "Building flashcards… 1:12" (local mode takes minutes). */
+  const [startedAt, setStartedAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [flipped, setFlipped] = useState(false);
@@ -113,6 +116,7 @@ export default function FlashcardsView({ note }: { note: Note }) {
       return;
     }
     setError(null);
+    setStartedAt(Date.now());
     setGenerating(true);
     try {
       const result = await generateFlashcards(engine, note);
@@ -188,8 +192,15 @@ export default function FlashcardsView({ note }: { note: Note }) {
             ) : (
               <Sparkles className="size-4" />
             )}
-            {generating ? "Building flashcards…" : "Generate flashcards"}
+            {generating ? (
+              <span>
+                Building flashcards… <Elapsed since={startedAt} />
+              </span>
+            ) : (
+              "Generate flashcards"
+            )}
           </button>
+          {generating && prefs.mode === "local" && <LocalSlowNote />}
           {error && (
             <div className="flex w-full items-start gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -215,7 +226,13 @@ export default function FlashcardsView({ note }: { note: Note }) {
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              {generating ? "Regenerating…" : "Regenerate"}
+              {generating ? (
+                <span>
+                  Regenerating… <Elapsed since={startedAt} />
+                </span>
+              ) : (
+                "Regenerate"
+              )}
             </button>
           </div>
 

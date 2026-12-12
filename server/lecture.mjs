@@ -16,9 +16,10 @@
  * the cuts from the silences and the caption times; ffmpeg writes the kept
  * parts to a temp folder; the result moves into `mediaDir`.
  *
- * ffmpeg is NOT downloaded. There is no official ffmpeg binary for every
- * platform to pin by SHA-256 the way yt-dlp is pinned, so NitroAI uses the
- * ffmpeg that is already on this computer and says so when there is none.
+ * ffmpeg comes from ffmpeg.mjs: the ffmpeg already on this computer, else
+ * a pinned build that NitroAI downloads once into binDir and checks by
+ * SHA-256 (as yt-dlp). Only a platform with no pinned build still needs the
+ * user to install ffmpeg; the status route says so.
  *
  * Every process is started with spawn/execFile and an argument list: no
  * shell. A closed connection stops the job, kills the process and deletes
@@ -33,6 +34,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { downloadLecture, vttToText } from "./ytdlp.mjs";
+import { NEEDS_FFMPEG_MESSAGE, checkBeforeRun, ffmpegErrorText, ffmpegSource, findFfmpeg } from "./ffmpeg.mjs";
 import { checkYoutubeLink } from "./youtubeLink.mjs";
 import {
   PLAN_DEFAULTS,
@@ -47,9 +49,6 @@ import {
 
 const execFileP = promisify(execFile);
 
-export const NEEDS_FFMPEG_MESSAGE =
-  "Trimming a video needs ffmpeg on this computer. Install it (Mac: brew install ffmpeg. Windows: winget install ffmpeg. Linux: sudo apt install ffmpeg), then try again.";
-
 /* silencedetect: quieter than -35 dB for at least 1 second is silence. */
 const SILENCE_NOISE = "-35dB";
 const SILENCE_MIN_SECONDS = 1;
@@ -57,51 +56,19 @@ export const TEMP_PREFIX = "nitroai-lecture-";
 export const ID_RE = /^[a-f0-9]{32}$/;
 const STDERR_LIMIT = 8 * 1024 * 1024;
 
-/* ---- ffmpeg on this computer -------------------------------------------- */
+/* ---- ffmpeg -------------------------------------------------------------- */
 
-let foundFfmpeg = null;
-
-/* The full path of a working ffmpeg, or null. Looks at NITROAI_FFMPEG, then
-   the PATH folders, then the usual install folders (a packaged Mac app does
-   not get the shell's PATH). A relative PATH entry is never used. Only a
-   file that answers `-version` as ffmpeg counts. */
-export async function findFfmpeg({ env = process.env, platform = process.platform } = {}) {
-  const cache = env === process.env; // tests pass their own env
-  if (cache && foundFfmpeg && fs.existsSync(foundFfmpeg)) return foundFfmpeg;
-  const exe = platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-  const dirs = String(env.PATH ?? env.Path ?? "").split(path.delimiter);
-  if (platform === "win32") {
-    if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
-    if (env.ProgramData) dirs.push(path.join(env.ProgramData, "chocolatey", "bin"));
-    if (env.USERPROFILE) dirs.push(path.join(env.USERPROFILE, "scoop", "shims"));
-    dirs.push("C:\\ffmpeg\\bin");
-  } else {
-    dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/opt/local/bin", "/snap/bin");
-  }
-  const files = [env.NITROAI_FFMPEG, ...dirs.map((d) => (d ? path.join(d, exe) : ""))];
-  const seen = new Set();
-  for (const file of files) {
-    if (!file || !path.isAbsolute(file) || seen.has(file)) continue;
-    seen.add(file);
-    try {
-      if (!fs.statSync(file).isFile()) continue;
-      const { stdout } = await execFileP(file, ["-version"], { timeout: 5000, windowsHide: true });
-      if (/^ffmpeg version /.test(stdout)) {
-        if (cache) foundFfmpeg = file;
-        return file;
-      }
-    } catch {
-      /* not there, or not ffmpeg */
-    }
-  }
-  return null;
-}
+/* findFfmpeg, the pinned download and NEEDS_FFMPEG_MESSAGE live in
+   ffmpeg.mjs; they are exported here too for the older imports. */
+export { findFfmpeg, NEEDS_FFMPEG_MESSAGE };
 
 /* One ffmpeg run. Never rejects for an exit code: returns { code, stderr }.
-   Rejects when the run is stopped (signal) or cannot start.
+   Rejects when the run is stopped (signal) or cannot start, and when the
+   pinned ffmpeg no longer matches its SHA-256 (checked before every run).
    `onSeconds` gets the position ffmpeg has reached (needs -progress pipe:1).
    `timeoutMs` ends a run that takes longer (it then has a non-zero code). */
-export function runFfmpeg(bin, args, { signal, onSeconds, timeoutMs } = {}) {
+export async function runFfmpeg(bin, args, { signal, onSeconds, timeoutMs } = {}) {
+  await checkBeforeRun(bin);
   return new Promise((resolve, reject) => {
     const child = track(spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], signal, timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true }));
     let stderr = "";
@@ -121,6 +88,7 @@ export function runFfmpeg(bin, args, { signal, onSeconds, timeoutMs } = {}) {
 const encoders = new Map();
 export async function videoEncoder(ffmpeg) {
   if (!encoders.has(ffmpeg)) {
+    await checkBeforeRun(ffmpeg);
     let text = "";
     try {
       text = (await execFileP(ffmpeg, ["-hide_banner", "-encoders"], { timeout: 10000, maxBuffer: 4 * 1024 * 1024, windowsHide: true })).stdout;
@@ -336,14 +304,16 @@ function sendFile(req, res, file, type) {
 /* The handler for /api/lecture/*. Returns true when it answered.
  *   binDir   where yt-dlp is kept (as for /api/youtube-extract);
  *   mediaDir where the trimmed videos are kept;
- *   ffmpeg   (tests) a path, or null for "no ffmpeg"; default: findFfmpeg();
+ *   ffmpeg   (tests) a path, or null for "no ffmpeg and none to get";
+ *            default: ffmpeg.mjs (this computer's, else the pinned download);
+ *   ffmpegTool (tests) { find, pin, fetchImpl } for ffmpeg.mjs ensureFfmpeg;
  *   ytdlp    (tests) { pin, fetchImpl } for ytdlp.mjs;
  *   trim     (tests) a stand-in for trimLecture;
  *   tmpRoot  (tests) where the job makes its temp folder. */
-export function createLectureHandler({ binDir, mediaDir, ffmpeg, ytdlp, trim = trimLecture, tmpRoot } = {}) {
+export function createLectureHandler({ binDir, mediaDir, ffmpeg, ffmpegTool, ytdlp, trim = trimLecture, tmpRoot } = {}) {
   let busy = false;
   if (mediaDir) sweepTemp();
-  const ffmpegPath = () => (ffmpeg === undefined ? findFfmpeg() : Promise.resolve(ffmpeg));
+  const tool = ffmpegSource({ binDir, ffmpeg, tool: ffmpegTool });
 
   return async function handleLecture(req, res, url) {
     const p = url.pathname;
@@ -356,8 +326,11 @@ export function createLectureHandler({ binDir, mediaDir, ffmpeg, ytdlp, trim = t
 
     if (p === "/api/lecture/status") {
       if (method !== "GET") return sendJson(res, 405, { error: "use GET" }), true;
-      const found = !!(await ffmpegPath());
-      sendJson(res, 200, { ffmpeg: found, message: found ? null : NEEDS_FFMPEG_MESSAGE, defaults: PLAN_DEFAULTS });
+      // ffmpeg: one is here now. canDownload: NitroAI gets it on the first
+      // trim. Only when neither is true does the user need to install it.
+      const st = await tool.status();
+      const usable = st.ffmpeg || st.canDownload;
+      sendJson(res, 200, { ffmpeg: st.ffmpeg, canDownload: st.canDownload, downloadBytes: st.downloadBytes, message: usable ? null : NEEDS_FFMPEG_MESSAGE, defaults: PLAN_DEFAULTS });
       return true;
     }
 
@@ -389,8 +362,8 @@ export function createLectureHandler({ binDir, mediaDir, ffmpeg, ytdlp, trim = t
       const minGap = checkOption(body, "minGapSeconds");
       const pad = checkOption(body, "padSeconds");
       if (minGap.error || pad.error) return sendJson(res, 400, { error: minGap.error || pad.error }), true;
-      const bin = await ffmpegPath();
-      if (!bin) return sendJson(res, 503, { error: NEEDS_FFMPEG_MESSAGE, code: "needs_ffmpeg" }), true;
+      const st = await tool.status();
+      if (!st.ffmpeg && !st.canDownload) return sendJson(res, 503, { error: NEEDS_FFMPEG_MESSAGE, code: "needs_ffmpeg" }), true;
       if (busy) return sendJson(res, 409, { error: "NitroAI is already trimming a video. Wait for it to finish, then try again." }), true;
 
       busy = true;
@@ -411,6 +384,15 @@ export function createLectureHandler({ binDir, mediaDir, ffmpeg, ytdlp, trim = t
         res.write(`data: ${JSON.stringify(event)}\n\n`);
       };
       try {
+        // No ffmpeg here yet: get the pinned one first (one time).
+        if (!st.ffmpeg) emit({ phase: "tool", progress: 0, bytes: st.downloadBytes });
+        let bin;
+        try {
+          bin = await tool.ensure({ signal: stop.signal });
+        } catch (err) {
+          stop.signal.throwIfAborted();
+          throw new Error(ffmpegErrorText(err, "Trimming a video"));
+        }
         const result = await trim({
           url: link.url,
           minGapSeconds: minGap.value,

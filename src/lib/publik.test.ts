@@ -65,7 +65,7 @@ describe("publik helpers", () => {
     const blank = describeError(new EngineError("", "credit", { topUpUrl: "https://publikhq.com/claim/X", claimState: "anonymous" }));
     // Migration 0059: an unlinked install never had a starter, so the fallback never says "used up".
     expect(blank.message).toBe(
-      "publik API has no balance on this computer. Link this computer to your publik account ($0.05 of free use, once), pick a plan, or use your own key.",
+      "publik API has no balance on this computer. Link this computer to your publik account, then start the 7-day free trial (a card is needed) or pick a plan. You can also use your own key.",
     );
     expect(blank.message).not.toMatch(/used up|free starter/i);
     expect(describeError(new EngineError("", "credit", { topUpUrl: "https://publikhq.com/dashboard/api/add", claimState: "claimed" })).message).toBe("publik API needs a plan or pack.");

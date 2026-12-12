@@ -51,6 +51,23 @@ export function takeSingleInstance(getWindows) {
   return true;
 }
 
+/**
+ * Windows: makes Documents the working folder, so the first file picker
+ * (<input type=file>) opens there. The Windows picker starts in the working
+ * folder when it has no folder of its own yet, and the Start-menu shortcut
+ * starts NitroAI in its program folder ("locales", "LICENSE.electron"). The
+ * app itself uses full paths only. Returns true when the folder was changed.
+ */
+export function startPickersInDocuments({ app: electronApp = app, platform = process.platform, chdir = (dir) => process.chdir(dir) } = {}) {
+  if (platform !== "win32") return false;
+  try {
+    chdir(electronApp.getPath("documents"));
+    return true;
+  } catch {
+    return false; // no Documents folder: the picker opens where it did before
+  }
+}
+
 const SPLASH = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>NitroAI</title><style>

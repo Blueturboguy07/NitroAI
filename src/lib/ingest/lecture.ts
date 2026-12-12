@@ -22,8 +22,10 @@ export interface LectureInfo extends TrimSummary {
 }
 
 interface TrimEvent {
-  phase: "download" | "analyze" | "render" | "save" | "done" | "error";
+  phase: "tool" | "download" | "analyze" | "render" | "save" | "done" | "error";
   progress?: number;
+  /* phase "tool": the size of the one-time ffmpeg download. */
+  bytes?: number;
   message?: string;
   id?: string;
   title?: string | null;
@@ -56,8 +58,16 @@ export function trimSummaryText(s: TrimSummary): string {
   return `Original ${formatClock(s.originalSeconds)} → Trimmed ${formatClock(s.trimmedSeconds)} (${s.cuts} cut${s.cuts === 1 ? "" : "s"})`;
 }
 
+/* The line while the local server gets ffmpeg (one time, when this
+   computer has none). `bytes`: the download size, when known. */
+export function videoToolText(bytes?: number): string {
+  const mb = typeof bytes === "number" && bytes > 0 ? Math.max(1, Math.round(bytes / 1_000_000)) : 0;
+  return mb ? `Getting the video tool (one time, about ${mb} MB)…` : "Getting the video tool (one time)…";
+}
+
 /* The line shown while the job runs. */
-export function trimProgressText(phase: string, progress?: number): string {
+export function trimProgressText(phase: string, progress?: number, bytes?: number): string {
+  if (phase === "tool") return videoToolText(bytes);
   const pct = typeof progress === "number" && progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)}%` : "";
   if (phase === "download") return `Downloading the video…${pct}`;
   if (phase === "analyze") return `Finding the solve-time gaps…${pct}`;
@@ -77,13 +87,15 @@ export function lectureOf(note: Pick<Note, "sourceMeta">): LectureInfo | null {
   };
 }
 
-/* Is ffmpeg on this computer? null: there is no local server here. */
-export async function lectureStatus(): Promise<{ ffmpeg: boolean; message: string | null } | null> {
+/* Can the trim run here? ffmpeg: it is on this computer now. canDownload:
+   the local server gets it on the first trim (one time). message: what to
+   install, when neither is true. null: there is no local server here. */
+export async function lectureStatus(): Promise<{ ffmpeg: boolean; canDownload: boolean; message: string | null } | null> {
   try {
     const res = await localFetch("/api/lecture/status");
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return null;
-    const body = (await res.json()) as { ffmpeg?: boolean; message?: string | null };
-    return { ffmpeg: body.ffmpeg === true, message: body.message ?? null };
+    const body = (await res.json()) as { ffmpeg?: boolean; canDownload?: boolean; message?: string | null };
+    return { ffmpeg: body.ffmpeg === true, canDownload: body.canDownload === true, message: body.message ?? null };
   } catch {
     return null;
   }
@@ -159,7 +171,7 @@ export async function ingestLectureTrim(typed: string, hooks: TrimHooks = {}): P
   for await (const event of readEvents(res)) {
     if (event.phase === "error") throw new Error(event.message || "The video could not be trimmed.");
     if (event.phase === "done") done = event;
-    else hooks.onProgress?.(trimProgressText(event.phase, event.progress));
+    else hooks.onProgress?.(trimProgressText(event.phase, event.progress, event.bytes));
   }
   if (!done?.id || !done.summary) {
     // The stream ended with no result: stopped, or the server went away.

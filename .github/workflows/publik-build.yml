@@ -1,7 +1,7 @@
 name: publik build
 
-# Builds the installers of a publik release (Mac .dmg for arm64 and x64, plus
-# the Mac update zips, Windows .exe, Linux .AppImage) with the same commands as
+# Builds the installers of a publik release (one universal Mac .dmg, plus the
+# Mac update zip, Windows .exe, Linux .AppImage and .deb) with the same commands as
 # release.yml and uploads them as workflow artifacts. The Windows and Linux jobs then run the
 # built app's publik self-test (.github/scripts/publik-self-test.cjs).
 #
@@ -97,7 +97,10 @@ jobs:
       - name: Check the stapled apps
         run: |
           set -euo pipefail
-          for app in release/mac-arm64/NitroAI.app release/mac/NitroAI.app; do
+          for app in release/mac-universal/NitroAI.app; do
+            archs="$(lipo -archs "$app/Contents/MacOS/NitroAI")"
+            case " $archs " in *" x86_64 "*) ;; *) echo "::error::$app has no x86_64 code ($archs)"; exit 1 ;; esac
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::$app has no arm64 code ($archs)"; exit 1 ;; esac
             codesign --verify --deep --strict --verbose=2 "$app"
             xcrun stapler validate "$app"
             spctl -a -t exec -vv "$app" || echo "::warning::spctl did not accept $app on this runner"
@@ -137,7 +140,7 @@ jobs:
             spctl -a -t open --context context:primary-signature -vv "$dmg" || echo "::warning::spctl did not accept $dmg on this runner"
             shasum -a 256 "$dmg"
           done
-          [ "$count" = 2 ]
+          [ "$count" = 1 ]
 
       # The zips hold the same stapled apps as the dmgs: the self-updater
       # installs from them (docs/updates.md).
@@ -177,11 +180,18 @@ jobs:
           fi
           echo "publik app token present (not printed)."
 
-      # Unsigned: there is no Windows certificate (same as every release so far).
+      # Azure Artifact Signing only when all six secrets exist
+      # (electron-builder.cjs, AZURE_ENV); unsigned otherwise.
       - name: Build installer
         run: npm run dist:win
         env:
           PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
 
       - name: Upload the installer as a workflow artifact
         uses: actions/upload-artifact@v4
@@ -251,11 +261,13 @@ jobs:
         env:
           PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
 
-      - name: Upload the AppImage as a workflow artifact
+      - name: Upload the AppImage and the .deb as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: nitroai-linux
-          path: release/*.AppImage
+          path: |
+            release/*.AppImage
+            release/*.deb
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

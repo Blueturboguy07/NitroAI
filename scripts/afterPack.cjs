@@ -22,6 +22,17 @@ exports.default = async function afterPack(context) {
   // VALID ad-hoc signature rather than the broken linker signature that macOS
   // reports as "damaged". This runs before electron-builder's own signing.
 
+  // Universal build (one Mac file since 0.2.13): electron-builder packs an
+  // x64 and an arm64 app in "<out>-x64-temp" / "<out>-arm64-temp", merges
+  // them, and then calls this hook again on the merged app. Signing the two
+  // halves first makes their _CodeSignature files differ, and the merge fails
+  // ("Expected all non-binary files to have identical SHAs"). So only the
+  // merged app is signed here.
+  if (/-(x64|arm64)-temp$/.test(path.basename(context.appOutDir))) {
+    console.log(`[afterPack] skipping ${context.appOutDir} (one half of the universal app)`);
+    return;
+  }
+
   const appName = context.packager.appInfo.productFilename; // "NitroAI"
   const appPath = path.join(context.appOutDir, `${appName}.app`);
 

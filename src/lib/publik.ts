@@ -84,14 +84,29 @@ export interface PublikWallet {
   spent_today_micros?: number;
   claim_url?: string | null;
   add_credit_url?: string | null;
+  /* A claimed wallet names its publik account (blind test r2, problem 42). */
+  account?: { handle?: string | null } | null;
+}
+
+/* The wallet refresh gives up after this long (the answer and its body). */
+export const WALLET_TIMEOUT_MS = 6000;
+
+/* A refresh that failed or timed out: the last known balance stays, with no
+   "updating…" after it. Before, the stale mark of a streamed call stayed
+   until a restart (blind test r2: "updating..." for 14 to 73 s). */
+function dropStale(): null {
+  if (balance.stale) setBalance({ stale: false });
+  return null;
 }
 
 export async function fetchPublikWallet(): Promise<PublikWallet | null> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(new DOMException("The balance refresh timed out.", "TimeoutError")), WALLET_TIMEOUT_MS);
   try {
-    const res = await localFetch("/api/publik/wallet", { signal: AbortSignal.timeout(6000) });
-    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return null;
+    const res = await localFetch("/api/publik/wallet", { signal: stop.signal });
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return dropStale();
     const w = (await res.json()) as PublikWallet;
-    if (typeof w.balance_micros !== "number") return null;
+    if (typeof w.balance_micros !== "number") return dropStale();
     setBalance({
       balanceMicros: w.balance_micros,
       claimState: w.claim_state,
@@ -103,11 +118,16 @@ export async function fetchPublikWallet(): Promise<PublikWallet | null> {
       spentTodayMicros: w.spent_today_micros,
       claimUrl: publikUrl(w.claim_url) ?? undefined,
       addCreditUrl: publikUrl(w.add_credit_url) ?? undefined,
+      handle: typeof w.account?.handle === "string" && w.account.handle ? w.account.handle : undefined,
       source: "wallet",
+      // The wallet has the settled balance: the line is up to date now.
+      stale: false,
     });
     return w;
   } catch {
-    return null;
+    return dropStale();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -126,6 +146,8 @@ export interface PublikBalance {
   lastReservedMicros?: number;
   claimUrl?: string;
   addCreditUrl?: string;
+  /* The publik account's handle, when this computer is linked (problem 42). */
+  handle?: string;
   /* The starter grant from the mint reply (status.starterMicros) — the
      denominator of the "below 20%" banner. Never hardcoded. */
   starterMicros?: number;
