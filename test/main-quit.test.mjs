@@ -14,8 +14,9 @@ vi.mock("electron", async () => {
   class BrowserWindow extends EventEmitter {
     static all = [];
     static getAllWindows = () => BrowserWindow.all.filter((w) => !w.destroyed);
-    constructor() {
+    constructor(options) {
       super();
+      this.options = options;
       this.destroyed = false;
       this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, reload() {} });
       BrowserWindow.all.push(this);
@@ -40,7 +41,7 @@ vi.mock("electron", async () => {
     BrowserWindow,
     dialog: { showErrorBox: (...a) => state.showErrorBox(...a) },
     shell: { openExternal() {} },
-    ipcMain: { on() {}, removeListener() {} },
+    ipcMain: { on() {}, removeListener() {}, handle: (channel) => state.handled?.push(channel) },
   };
 });
 vi.mock("node:module", async (original) => ({
@@ -85,7 +86,9 @@ beforeEach(() => {
   const whenReady = new Promise((r) => (state.ready = r));
   state.app = Object.assign(new EventEmitter(), {
     whenReady: () => whenReady,
-    getPath: () => dir,
+    // "documents": the start moves the working folder there on Windows; the
+    // test's own folder keeps the test process where it is.
+    getPath: (name) => (name === "documents" ? process.cwd() : dir),
     getVersion: () => "0.0.0-test",
     getName: () => "NitroAI",
     requestSingleInstanceLock: () => true,
@@ -101,6 +104,7 @@ beforeEach(() => {
   state.ensureSignedIn = vi.fn(async () => ({}));
   state.startUpdates = vi.fn(() => ({ testHook: false }));
   state.showErrorBox = vi.fn();
+  state.handled = [];
   state.loadURL = null;
   if (state.BrowserWindow) state.BrowserWindow.all = [];
   setPlatform("win32");
@@ -187,6 +191,15 @@ describe("main.mjs: close and quit", () => {
     expect(state.app.quit).toHaveBeenCalledTimes(1);
     expect(state.showErrorBox).not.toHaveBeenCalled();
     expect(crashKinds()).toEqual(["load-failed"]);
+  });
+
+  it('the app window has one bridge ("Export PDF" saves a file); no Node in the page', async () => {
+    await start();
+    const [win] = state.BrowserWindow.getAllWindows();
+    expect(win.options.webPreferences).toMatchObject({ contextIsolation: true, nodeIntegration: false });
+    expect(path.basename(win.options.webPreferences.preload)).toBe("main-preload.cjs");
+    expect(fs.existsSync(win.options.webPreferences.preload)).toBe(true);
+    expect(state.handled).toEqual(["nitroai:save-pdf"]);
   });
 
   it("the CI update proof is left alone: no window, no quit from here", async () => {
