@@ -159,6 +159,7 @@ export default function CreateNoteModal({
               label="Drag documents here, or click to upload (PDF, Word .docx, .txt, .md)"
               accept={DOCUMENT_ACCEPT}
               onAdd={(added) => void addFiles(added)}
+              onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
               files={files}
             />
             <Refused messages={refused} />
@@ -191,6 +192,7 @@ export default function CreateNoteModal({
               label="Drag an audio file here, or click to upload (MP3, WAV, M4A, etc.)"
               accept="audio/*,video/*"
               onAdd={(added) => void addFiles(added)}
+              onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
               files={files}
             />
             <Refused messages={refused} />
@@ -236,11 +238,13 @@ function Dropzone({
   accept,
   files,
   onAdd,
+  onRemove,
 }: {
   label: string;
   accept: string;
   files: File[];
   onAdd: (added: File[]) => void;
+  onRemove: (index: number) => void;
 }) {
   const [drag, setDrag] = useState(false);
 
@@ -275,10 +279,29 @@ function Dropzone({
         <Upload className="size-4" />
         {label}
       </span>
+      {/* The name of each file, so the person can check the pick (blind test
+          r2, problem 30: it said only "1 file selected"). */}
       {files.length > 0 && (
-        <span className="font-semibold text-ink">
-          {files.length} file{files.length > 1 ? "s" : ""} selected
-        </span>
+        <ul className="w-full max-w-sm space-y-1" aria-label="Selected files">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-card px-3 py-1.5 font-semibold text-ink">
+              <FileText className="size-4 shrink-0 text-ink-faint" />
+              <span className="min-w-0 flex-1 break-all text-left">{f.name}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${f.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onRemove(i);
+                }}
+                className="shrink-0 rounded p-0.5 text-ink-faint hover:text-ink"
+              >
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </label>
   );

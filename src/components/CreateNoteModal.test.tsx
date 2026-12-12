@@ -109,7 +109,7 @@ describe("CreateNoteModal — document types (D1)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(EXACT);
     expect(alert).toHaveTextContent("Week 5 slides.pptx");
-    expect(screen.queryByText(/file.? selected/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Selected files" })).not.toBeInTheDocument();
     expect(generate).toBeDisabled();
     fireEvent.click(generate);
     expect(onGenerate).not.toHaveBeenCalled();
@@ -138,7 +138,10 @@ describe("CreateNoteModal — document types (D1)", () => {
     const md = new File(["# Week 3\n\n- C3 plants"], "week3.md");
     const pdf = new File(["%PDF-1.7"], "reading.pdf");
     drop(zone, [md, pptx(), pdf]);
-    expect(await screen.findByText("2 files selected")).toBeInTheDocument();
+    // Blind test r2, problem 30: the box names each file (it said only "2 files selected").
+    const list = await screen.findByRole("list", { name: "Selected files" });
+    expect(list).toHaveTextContent("week3.md");
+    expect(list).toHaveTextContent("reading.pdf");
     expect(screen.getByRole("alert")).toHaveTextContent("Week 5 slides.pptx");
     fireEvent.click(generate);
     expect(onGenerate).toHaveBeenCalledTimes(1);
@@ -146,6 +149,17 @@ describe("CreateNoteModal — document types (D1)", () => {
       ["text", "week3.md"],
       ["pdf", "reading.pdf"],
     ]);
+  });
+
+  it("a picked file can be removed again (problem 30)", async () => {
+    const { onGenerate, zone, generate } = renderDoc();
+    drop(zone, [new File(["# A"], "resume.md"), new File(["%PDF-1.7"], "lecture.pdf")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove resume.md" }));
+    const list = screen.getByRole("list", { name: "Selected files" });
+    expect(list).not.toHaveTextContent("resume.md");
+    expect(list).toHaveTextContent("lecture.pdf");
+    fireEvent.click(generate);
+    expect(onGenerate.mock.calls[0][0].map((i: { filename: string }) => i.filename)).toEqual(["lecture.pdf"]);
   });
 });
 
