@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { searchHintFor } from "../lib/platform";
 import { useNavigate } from "react-router-dom";
 import {
   ChevronRight,
@@ -232,7 +233,7 @@ export default function Dashboard() {
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search (⌘K)"
+            placeholder={searchHintFor()}
             className="w-full bg-transparent text-sm outline-none placeholder:text-ink-faint"
           />
         </label>

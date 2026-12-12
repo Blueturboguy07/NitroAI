@@ -28,11 +28,9 @@ import BackupSettings from "../components/BackupSettings";
 import { backupCopy } from "../lib/libraryBackup";
 import { exportMarkdown, downloadText } from "../lib/export";
 import type { EngineMode } from "../lib/types";
+import { dataFolderFor } from "../lib/platform";
 
-const DATA_FOLDER =
-  typeof navigator !== "undefined" && navigator.platform.startsWith("Win")
-    ? "%APPDATA%\\NitroAI"
-    : "~/Library/Application Support/NitroAI";
+const DATA_FOLDER = dataFolderFor();
 
 /* The embedding model is never chat-selectable, so it's filtered out of the
    "already downloaded" list below. */
