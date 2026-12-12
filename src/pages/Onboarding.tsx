@@ -240,9 +240,10 @@ export default function Onboarding() {
       models={{ chatModel: getEnginePrefs().localModel || undefined }}
       onDone={(chatModel) => enter("local", chatModel)}
       onCancel={() => {
+        // "Cancel" (it said "Use a cloud key instead" up to 0.2.12): back to the choice, nothing picked.
         setSetupOpen(false);
         setBusy(false);
-        setMode("cloud");
+        setMode(null);
       }}
     />
   );

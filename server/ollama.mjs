@@ -51,10 +51,11 @@ const OLLAMA_DARWIN_TGZ =
   "https://github.com/ollama/ollama/releases/latest/download/ollama-darwin.tgz";
 
 /* The way out when we can't install Ollama for the user. Every failure of the
-   automatic path must end with this, so the setup modal ("Try again" / "Use a
-   cloud key instead") is never a dead end that just shows a status code. */
-const MANUAL_INSTALL_HINT =
-  "Install Ollama from https://ollama.com/download, then reopen NitroAI (or use a cloud key instead).";
+   automatic path must end with this, so the setup modal ("Try again" /
+   "Cancel") is never a dead end that just shows a status code. The modal
+   shows the address as a link. After a manual install, "Try again" finds the
+   running Ollama (blind test r2: a reopen is not needed). */
+export const MANUAL_INSTALL_HINT = "Install Ollama from https://ollama.com/download, then press Try again.";
 
 /* `detail` (an HTTP status, or a network error) is kept for bug reports, but it
    is never the whole message — the user needs to know what to DO. */
@@ -80,7 +81,7 @@ async function fetchArchive(onLog) {
       detail = err instanceof Error ? err.message : String(err);
     }
     if (attempt === 1) {
-      onLog?.("The download didn't start — retrying once…");
+      onLog?.("The download did not start. Trying once more…");
       await new Promise((r) => setTimeout(r, 2000));
     }
   }
@@ -137,13 +138,15 @@ async function findBinary(binDir) {
 async function downloadBinary(binDir, onLog) {
   fs.mkdirSync(binDir, { recursive: true });
   if (process.platform !== "darwin") {
-    throw new Error(`Automatic Ollama setup isn't available on this platform yet. ${MANUAL_INSTALL_HINT}`);
+    throw new Error(`NitroAI can install the local AI program by itself only on a Mac for now. ${MANUAL_INSTALL_HINT}`);
   }
-  onLog?.("Downloading the local AI runtime (Ollama)… this is a one-time ~150 MB download.");
+  // The whole first setup is about 2.4 GB: this program (about 0.2 GB in
+  // December 2026), then the AI model (1.9 GB) and a search model (0.3 GB).
+  onLog?.("Downloading the local AI program (Ollama, about 200 MB). The AI model comes next.");
   const res = await fetchArchive(onLog);
   const tgz = path.join(binDir, "ollama-darwin.tgz");
   fs.writeFileSync(tgz, Buffer.from(await res.arrayBuffer()));
-  onLog?.("Unpacking the local AI runtime…");
+  onLog?.("Unpacking the local AI program…");
   // The archive expands to `ollama` plus its support libraries, all in binDir.
   // Use the absolute path — a Finder-launched signed app gets a minimal PATH
   // that may not resolve a bare `tar`. /usr/bin/tar is always present on macOS.
@@ -173,10 +176,18 @@ export async function isServing() {
   }
 }
 
-async function waitUntilServing(timeoutMs = 20_000) {
+/* How long the start of the AI program may take. Blind test r2: the first
+   start on a Mac took more than the old 20 s (a freshly downloaded program
+   is checked by macOS first), the setup failed, and "Try again" then worked.
+   A program that stops at once still fails at once (`hasExited`). */
+export const START_WAIT_MS = 90_000;
+
+export async function waitUntilServing(timeoutMs = START_WAIT_MS, hasExited = () => false) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (await isServing()) return true;
+    // Stopped: one last look (another copy may hold the port), then give up.
+    if (hasExited()) return isServing();
     await new Promise((r) => setTimeout(r, 500));
   }
   return false;
@@ -184,10 +195,11 @@ async function waitUntilServing(timeoutMs = 20_000) {
 
 /* Start `ollama serve` if nothing is already answering on the port. CORS is
    opened so the app's webview (a different origin) can reach the API. */
-async function ensureServing(bin, appOrigin, onLog) {
+export async function ensureServing(bin, appOrigin, onLog) {
   if (await isServing()) return; // an existing instance (e.g. the desktop app) is fine
-  onLog?.("Starting the local AI runtime…");
-  serveProc = spawn(bin, ["serve"], {
+  onLog?.("Starting the local AI program…");
+  let exited = false;
+  const proc = spawn(bin, ["serve"], {
     env: {
       ...process.env,
       OLLAMA_HOST: `${HOST}:${PORT}`,
@@ -196,11 +208,19 @@ async function ensureServing(bin, appOrigin, onLog) {
     stdio: "ignore",
     detached: false,
   });
-  serveProc.on("exit", () => {
-    serveProc = null;
-  });
-  if (!(await waitUntilServing())) {
-    throw new Error("Ollama started but isn't responding. Try reopening NitroAI.");
+  serveProc = proc;
+  const ended = () => {
+    exited = true;
+    if (serveProc === proc) serveProc = null;
+  };
+  proc.on("exit", ended);
+  proc.on("error", ended); // the program could not start at all
+  if (!(await waitUntilServing(START_WAIT_MS, () => exited))) {
+    throw new Error(
+      exited
+        ? "The local AI program (Ollama) stopped right after it started. Press Try again."
+        : `The local AI program (Ollama) did not answer within ${START_WAIT_MS / 1000} seconds. Press Try again.`,
+    );
   }
 }
 
@@ -283,10 +303,10 @@ export async function provision({ binDir, appOrigin, models, emit } = {}) {
   if (!(await isServing())) {
     let bin = await findBinary(binDir);
     if (!bin) {
-      emit?.({ phase: "installing", message: "Setting up the local AI runtime…" });
+      emit?.({ phase: "installing", message: "Downloading the local AI program…" });
       bin = await downloadBinary(binDir, log);
     }
-    emit?.({ phase: "starting", message: "Starting the local AI runtime…" });
+    emit?.({ phase: "starting", message: "Starting the local AI program…" });
     await ensureServing(bin, appOrigin, log);
   }
 

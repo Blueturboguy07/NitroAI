@@ -115,3 +115,66 @@ export async function runLocalSetup(
   }
   if (!sawTerminal) throw new Error("Local setup ended unexpectedly.");
 }
+
+/* ---- Plain words for the setup box ----------------------------------------
+   Blind test r2: the box showed Ollama's own lines ("pulling 5ee4f07...",
+   "verifying sha256 digest") and model tags, and said "~150 MB" for a setup
+   that also downloads a 1.9 GB model. */
+
+/* The shipped models (server/ollama.mjs). */
+export const DEFAULT_LOCAL_CHAT_MODEL = "qwen2.5:3b";
+export const DEFAULT_LOCAL_EMBED_MODEL = "nomic-embed-text";
+
+/** The desktop app installs the AI program (Ollama) by itself on a Mac only. */
+export function isMacComputer(): boolean {
+  if (typeof navigator === "undefined") return false;
+  if (navigator.platform) return /^Mac/i.test(navigator.platform);
+  return /Macintosh|Mac OS X/.test(navigator.userAgent);
+}
+
+/** The main line of the box for one setup step. */
+export function setupStepText(e: LocalSetupEvent, embedModel = DEFAULT_LOCAL_EMBED_MODEL): string {
+  switch (e.phase) {
+    case "installing":
+      return "Downloading the AI program for this computer…";
+    case "starting":
+      return "Starting the AI program…";
+    case "pulling":
+      return e.model && (e.model === embedModel || e.model === `${embedModel}:latest`)
+        ? "Downloading a small search model…"
+        : "Downloading the AI model…";
+    case "ready":
+    case "done":
+      return "Local AI is ready.";
+    default:
+      return e.message || "Working…";
+  }
+}
+
+/** The small line under it: Ollama's download status in plain words. */
+export function setupDetailText(e: LocalSetupEvent): string {
+  if (e.phase !== "pulling") return "";
+  const status = (e.message ?? "").toLowerCase();
+  const percent = typeof e.percent === "number" ? ` ${e.percent}%` : "";
+  if (status === "already installed") return "Already on this computer.";
+  if (status.startsWith("pulling manifest")) return "Getting ready…";
+  if (status.startsWith("pulling") || status.startsWith("downloading")) return `Downloading…${percent}`;
+  if (status.startsWith("verifying")) return "Checking the download…";
+  if (status.startsWith("writing") || status.startsWith("removing")) return "Finishing…";
+  if (status === "success" || status === "ready") return "Done.";
+  return "";
+}
+
+/** How much the first setup downloads, in words. */
+export function setupSizeNote(chatModel: string | undefined, mac: boolean): string {
+  const isDefault = !chatModel || chatModel === DEFAULT_LOCAL_CHAT_MODEL;
+  if (!isDefault) {
+    return mac
+      ? "The first setup downloads the AI program and the AI model you picked. This can take several minutes."
+      : "The first setup downloads the AI model you picked. This can take several minutes.";
+  }
+  // The runtime ~0.2 GB (Mac only), the default model 1.9 GB, the search model 0.3 GB.
+  return mac
+    ? "The first setup downloads about 2.4 GB in all: the AI program and the AI model. This can take several minutes."
+    : "The first setup downloads about 2.2 GB: the AI model. This can take several minutes.";
+}

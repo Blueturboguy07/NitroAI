@@ -90,6 +90,14 @@ describe("publik copy rule", () => {
     expect(text).toContain("A new computer starts at $0.00.");
   });
 
+  /* Blind test r2, problems 20 and 47: Settings used "pulled", "wired up" and
+     model tags, and did not say that the small local model can be wrong. */
+  it("Settings' local panel: plain words, and a warning that a small model can get facts wrong", () => {
+    const text = fs.readFileSync(path.join(root, "src/pages/Settings.tsx"), "utf8");
+    expect(text).not.toMatch(/already pulled|wired up|Chat model|Ollama isn't reachable/);
+    expect(text).toContain("A small model on this computer can get facts wrong.");
+  });
+
   it("no page claims the key lives in the system keychain", () => {
     for (const f of walk(path.join(root, "src", "pages"))) {
       expect(fs.readFileSync(f, "utf8"), f).not.toMatch(/system keychain/i);
