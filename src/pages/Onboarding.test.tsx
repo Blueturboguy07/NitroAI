@@ -69,7 +69,7 @@ afterEach(() => {
 
 const READY = { available: true, state: "ready", baseUrl: "/api/publik/v1", models: { fast: "publik-fast", balanced: "publik-balanced" } };
 const WHY =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from a plan or pack you choose to buy.";
+  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.";
 
 describe("Onboarding — first-run card after the mint (contract §12)", () => {
   it("one press: Continue mints AND opens the reply's claim_url; the card shows the balance, the justification and 'Open the link page again'", async () => {
@@ -95,7 +95,7 @@ describe("Onboarding — first-run card after the mint (contract §12)", () => {
     const card = await screen.findByTestId("publik-welcome-card");
     // (a) balance line from the response, (b) the one sentence, (c) the primary button — in that order.
     // A $0.00 unlinked balance says what linking gives — never "$0.00 of free use".
-    expect(screen.getByTestId("publik-starter-line")).toHaveTextContent("$0.00 · link this computer for $0.05 of free use");
+    expect(screen.getByTestId("publik-starter-line")).toHaveTextContent("$0.00 · link this computer to your publik account");
     expect(card.textContent).not.toMatch(/\$0\.00 of free|free starter/);
     expect(card).toHaveTextContent("At $0.00, publik API can't answer requests.");
     expect(card).toHaveTextContent(WHY);

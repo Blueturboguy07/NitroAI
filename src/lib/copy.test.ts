@@ -60,7 +60,7 @@ describe("publik copy rule", () => {
   it("contract §12: the one justification sentence and the plan CTA live in publikCopy.ts and nowhere invents a pricing claim", () => {
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
     expect(text).toContain(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from a plan or pack you choose to buy.",
+      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.",
     );
     expect(text).toContain('"Link this computer & pick a plan"');
     expect(text).toContain('"Pick a plan"');
@@ -76,17 +76,18 @@ describe("publik copy rule", () => {
     expect(why).not.toMatch(/OpenAI|Anthropic|Google|Gemini|GPT|Claude/);
   });
 
-  it("migration 0059: nothing promises free use on a new computer; the $0.05 link grant is written once, in publikCopy.ts", () => {
+  it("no link starter since Nov 15 2026: no text promises $0.05 or free use with no card; the first credit and the 7-day free trial are named in words, with no amount", () => {
     for (const f of [...publikFacing, path.join(root, "README.md")]) {
       const text = fs.readFileSync(f, "utf8");
       expect(text, f).not.toMatch(/free starter usage|starts with free|small free (starter )?balance|keeps? the free starter|no account (or key )?needed/i);
-    }
-    for (const f of publikFacing.filter((f) => !f.endsWith("publikCopy.ts"))) {
-      expect(fs.readFileSync(f, "utf8"), f).not.toMatch(/\$0\.05\b/);
+      // Blind test r2 (problem 2): "$0.05 of free use" was false; a new account got $0.00.
+      expect(text, f).not.toMatch(/\$0\.05\b|LINK_FREE_USE|no card is asked for/);
     }
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
-    expect(text).toContain('export const LINK_FREE_USE = "$0.05";');
-    expect(text).toContain("A new computer starts at $0.00 and no card is asked for");
+    // The amount of the first credit is publik's rule (founder, Dec 12 2026): the app names it, never its amount.
+    expect(text).toContain("export const FIRST_CREDIT =");
+    expect(text).toContain("export const FREE_TRIAL = \"the 7-day free trial (a card is needed)\"");
+    expect(text).toContain("A new computer starts at $0.00.");
   });
 
   it("no page claims the key lives in the system keychain", () => {

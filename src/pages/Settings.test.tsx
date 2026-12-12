@@ -163,7 +163,7 @@ describe("Settings — publik API", () => {
 
     // The $0.00 unlinked balance line says what linking gives — never "$0.00 left" alone or "$0.00 of free use".
     const line = await screen.findByTestId("publik-balance-line");
-    await waitFor(() => expect(line).toHaveTextContent("$0.00 · link this computer for $0.05 of free use"));
+    await waitFor(() => expect(line).toHaveTextContent("$0.00 · link this computer to your publik account"));
     expect(document.body.textContent).not.toMatch(/\$0\.00 of free|free starter/);
 
     await user.click(await screen.findByRole("button", { name: /^Pick a plan/ }));
@@ -175,7 +175,7 @@ describe("Settings — publik API", () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("publik-why-it-costs")).toHaveTextContent(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from a plan or pack you choose to buy.",
+      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: a first credit, a plan or a pack you choose to buy.",
     );
     await user.click(toggle);
     expect(screen.queryByTestId("publik-why-it-costs")).not.toBeInTheDocument();
@@ -212,7 +212,7 @@ describe("Settings — publik API", () => {
     expect(screen.queryByRole("button", { name: /^Manage plan/ })).not.toBeInTheDocument();
   });
 
-  it("an install minted before 0059 (old $0.25 starter) at $0.00 is not promised the $0.05 link grant: 0059 pays it nothing", async () => {
+  it("an install minted before 0059 (old $0.25 starter) at $0.00 is not promised a link grant: 0059 pays it nothing", async () => {
     localStorage.setItem("nitroai.prefs", JSON.stringify({ mode: "publik", onboarded: true, language: "English", publikDisclosureAck: 2 }));
     stubServer(
       { available: true, state: "ready", baseUrl: "/api/publik/v1", claimUrl: "https://publikhq.com/claim/HK7F-2QWD", starterMicros: 250000 },
@@ -220,7 +220,7 @@ describe("Settings — publik API", () => {
     );
     await renderSettings();
     await waitFor(() => expect(screen.getByTestId("publik-balance-line")).toHaveTextContent("$0.00 left"));
-    expect(document.body.textContent).not.toMatch(/\$0\.05|link this computer for/);
+    expect(document.body.textContent).not.toMatch(/\$0\.05|link this computer to your publik account/);
     expect(await screen.findByRole("button", { name: /^Pick a plan/ })).toBeInTheDocument();
   });
 
