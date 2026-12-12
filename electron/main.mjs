@@ -142,6 +142,9 @@ async function createWindow() {
     minHeight: 620,
     backgroundColor: "#faf7f5",
     title: "NitroAI",
+    // Linux: the window and the taskbar showed a blank icon (blind test r2,
+    // problem 46). macOS and Windows take the icon from the app bundle.
+    ...(process.platform === "linux" ? { icon: path.join(__dirname, "icon.png") } : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

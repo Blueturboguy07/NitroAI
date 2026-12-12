@@ -200,6 +200,9 @@ describe("main.mjs: close and quit", () => {
     expect(path.basename(win.options.webPreferences.preload)).toBe("main-preload.cjs");
     expect(fs.existsSync(win.options.webPreferences.preload)).toBe(true);
     expect(state.handled).toEqual(["nitroai:save-pdf"]);
+    // Linux: the window has the NitroAI icon (blind test r2, problem 46); the file is packaged (electron/**).
+    if (process.platform === "linux") expect(fs.existsSync(win.options.icon)).toBe(true);
+    expect(fs.existsSync(path.join(path.dirname(win.options.webPreferences.preload), "icon.png"))).toBe(true);
   });
 
   it("the CI update proof is left alone: no window, no quit from here", async () => {
