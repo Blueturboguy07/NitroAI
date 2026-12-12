@@ -134,6 +134,12 @@ export function quizSystem(opts: {
     "the exact answer, and correctIndex is 0; write the question with a ___ blank.",
     "correctIndex is the 0-based index of the correct option. Every question needs",
     "a one-sentence explanation of why the answer is correct. Tag each with a topic.",
+    // Blind test r2, problem 40: questions that asked two things, had no right
+    // option, gave the answer away, or repeated another question.
+    "Each question asks exactly one thing, and exactly one option is correct.",
+    "The correct answer must be among the options, and the explanation must agree",
+    "with correctIndex. Never put the answer in the question text. Never repeat a",
+    "question. Write formulas in normal written form (CO2, H2O, NAD+).",
   ].join("\n");
 }
 

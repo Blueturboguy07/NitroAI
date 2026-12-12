@@ -2,7 +2,7 @@
    one, and track mastery by topic. Self-contained — owns its own load/
    generate/answer/reset flow against the repo + engine from useApp(). */
 
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,6 +15,7 @@ import { useApp } from "../lib/app";
 import { contentFor, generateQuiz } from "../lib/generation";
 import { EngineError } from "../lib/engine/types";
 import { masteryByTopic, masteryColor, type TopicMastery } from "../lib/study/mastery";
+import { fillBlankMatches, loadableQuiz } from "../lib/study/quiz";
 import { now, uuid } from "../lib/ids";
 import type { Note, QuizAttempt, QuizQuestion } from "../lib/types";
 
@@ -23,6 +24,30 @@ type Difficulty = QuizQuestion["difficulty"];
 interface AnsweredState {
   chosen: number | string;
   correct: boolean;
+}
+
+/* A quiz build in progress, per note. It lives outside the component, so a
+   build that runs while the person opens another tab is not lost: on return
+   the tab shows "Building your quiz…" again, then the quiz (blind test r2,
+   problem 21). */
+const quizJobs = new Map<string, Promise<QuizQuestion[]>>();
+
+/* The marks of a saved quiz: the last attempt of each question (problem 13:
+   after a restart the score said "0 / 10 correct" while Mastery kept the old
+   scores). */
+function answeredFrom(questions: QuizQuestion[], attempts: QuizAttempt[]): Record<string, AnsweredState> {
+  const ids = new Set(questions.map((q) => q.id));
+  const out: Record<string, AnsweredState> = {};
+  for (const a of [...attempts].sort((x, y) => x.at - y.at)) {
+    if (ids.has(a.questionId)) out[a.questionId] = { chosen: a.chosen ?? "", correct: a.correct };
+  }
+  return out;
+}
+
+function errorText(e: unknown): string {
+  if (e instanceof EngineError) return e.message;
+  const why = e instanceof Error && e.message ? ` (${e.message})` : "";
+  return `Could not generate the quiz${why}. Please try again.`;
 }
 
 export default function QuizView({ note }: { note: Note }) {
@@ -44,19 +69,42 @@ export default function QuizView({ note }: { note: Note }) {
     setLoaded(false);
     (async () => {
       if (!repo) return;
-      const [qs, as] = await Promise.all([
+      const [saved, as] = await Promise.all([
         repo.questionsFor(note.id),
         repo.attemptsFor(note.id),
       ]);
       if (!alive) return;
+      // Only questions the screen can show, in quiz order (problems 7 and 13).
+      const qs = loadableQuiz(saved);
       setQuestions(qs);
       setAttempts(as);
+      setAnswered(answeredFrom(qs, as));
       setLoaded(true);
+      const job = quizJobs.get(note.id);
+      if (job) void follow(job);
     })();
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo, note.id]);
+
+  /* Wait for a quiz build (started here or before a tab change). */
+  async function follow(job: Promise<QuizQuestion[]>) {
+    setError(null);
+    setGenerating(true);
+    try {
+      const result = await job;
+      setQuestions(result);
+      setAttempts([]);
+      setAnswered({});
+      setDrafts({});
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   const content = contentFor(note);
   const mastery = useMemo(() => masteryByTopic(questions, attempts), [questions, attempts]);
@@ -70,31 +118,25 @@ export default function QuizView({ note }: { note: Note }) {
       setError("Set up your engine in Settings first.");
       return;
     }
-    if (!repo) return;
-    setError(null);
-    setGenerating(true);
-    try {
+    if (!repo || quizJobs.has(note.id)) return;
+    const job = (async () => {
       const result = await generateQuiz(engine, note, { count, difficulty });
-      await repo.putQuestions(result);
-      setQuestions(result);
-      setAnswered({});
-      setDrafts({});
-    } catch (e) {
-      setError(
-        e instanceof EngineError
-          ? e.message
-          : "Could not generate the quiz. Please try again.",
-      );
-    } finally {
-      setGenerating(false);
-    }
+      await repo.replaceQuestions(note.id, result);
+      return result;
+    })();
+    quizJobs.set(note.id, job);
+    job.then(
+      () => quizJobs.delete(note.id),
+      () => quizJobs.delete(note.id),
+    );
+    await follow(job);
   }
 
   async function handleAnswer(q: QuizQuestion, chosenIndex: number | null, chosenText?: string) {
     if (!repo || answered[q.id]) return;
     const correct =
       q.type === "fill_blank"
-        ? (chosenText ?? "").trim().toLowerCase() === (q.options[0] ?? "").trim().toLowerCase()
+        ? fillBlankMatches(chosenText ?? "", q.options[q.correctIndex] ?? q.options[0] ?? "")
         : chosenIndex === q.correctIndex;
 
     const attempt: QuizAttempt = {
@@ -104,6 +146,7 @@ export default function QuizView({ note }: { note: Note }) {
       topic: q.topic,
       correct,
       at: now(),
+      chosen: chosenIndex ?? chosenText ?? "",
     };
     await repo.putAttempt(attempt);
     setAttempts((prev) => [...prev, attempt]);
@@ -213,15 +256,16 @@ export default function QuizView({ note }: { note: Note }) {
               </span>
             </div>
             {questions.map((q, i) => (
-              <QuestionCard
-                key={q.id}
-                index={i}
-                q={q}
-                answer={answered[q.id]}
-                draft={drafts[q.id] ?? ""}
-                onDraftChange={(v) => setDrafts((prev) => ({ ...prev, [q.id]: v }))}
-                onAnswer={(chosenIndex, chosenText) => handleAnswer(q, chosenIndex, chosenText)}
-              />
+              <CardBoundary key={q.id}>
+                <QuestionCard
+                  index={i}
+                  q={q}
+                  answer={answered[q.id]}
+                  draft={drafts[q.id] ?? ""}
+                  onDraftChange={(v) => setDrafts((prev) => ({ ...prev, [q.id]: v }))}
+                  onAnswer={(chosenIndex, chosenText) => handleAnswer(q, chosenIndex, chosenText)}
+                />
+              </CardBoundary>
             ))}
           </div>
 
@@ -230,6 +274,23 @@ export default function QuizView({ note }: { note: Note }) {
       )}
     </div>
   );
+}
+
+/* The last line of defence (problem 7): one question that cannot be drawn
+   shows a short line, never a white window. */
+class CardBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="rounded-card border border-edge bg-card p-6 text-sm text-ink-faint shadow-soft">
+        This question could not be shown.
+      </div>
+    );
+  }
 }
 
 function Header() {
@@ -317,6 +378,12 @@ function QuestionCard({
         </div>
       )}
 
+      {isAnswered && !answer.correct && q.type === "fill_blank" && (
+        <p className="mt-3 text-sm font-semibold text-ink">
+          Answer: {q.options[q.correctIndex] ?? q.options[0]}
+        </p>
+      )}
+
       {isAnswered && q.explanation && (
         <div className="mt-4 rounded-xl bg-accent-softer p-4 text-sm text-ink-dim">
           <span className="font-display font-bold text-ink">Explanation: </span>
@@ -361,7 +428,7 @@ function MasteryPanel({
             return (
               <div key={m.topic}>
                 <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="truncate font-semibold text-ink">{m.topic}</span>
+                  <span className="min-w-0 break-words font-semibold text-ink">{m.topic}</span>
                   <span className="shrink-0 text-xs text-ink-faint">
                     {m.correct}/{m.total}
                   </span>

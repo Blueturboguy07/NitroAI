@@ -138,6 +138,27 @@ describe("generation tasks", () => {
     const qs = await generateQuiz(engine, note, { count: 1 });
     expect(qs[0].noteId).toBe(note.id);
     expect(qs[0].correctIndex).toBe(0);
+    expect(qs[0].order).toBe(0);
+  });
+
+  /* Blind test r2, problem 7: a small local model returned a quiz the screen
+     could not show. generateQuiz checks it, tries once more when nothing is
+     usable, then names the cause. */
+  it("generateQuiz tries once more when the model returns nothing usable, then gives a clear error", async () => {
+    const engine = new FakeEngine();
+    const bad = { questions: [{ type: "true_false", question: "No index?", options: null }] };
+    let n = 0;
+    engine.structured = (async () => (n++, bad)) as FakeEngine["structured"];
+    const err = await generateQuiz(engine, makeNote()).catch((e) => e);
+    expect(n).toBe(2);
+    expect(err.message).toBe("The AI model returned no question that the app can show. Press Generate quiz to try again.");
+
+    const good = { questions: [{ type: "true_false", topic: "T", difficulty: "basic", question: "Light is energy.", correctIndex: 0, explanation: "" }] };
+    n = 0;
+    engine.structured = (async () => (n++ === 0 ? bad : good)) as FakeEngine["structured"];
+    const qs = await generateQuiz(engine, makeNote());
+    expect(qs).toHaveLength(1);
+    expect(qs[0].options).toEqual(["True", "False"]);
   });
 });
 

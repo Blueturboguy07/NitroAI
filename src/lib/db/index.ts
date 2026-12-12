@@ -80,6 +80,16 @@ export class Repo {
     this.store.where<QuizQuestion>(COLLECTIONS.quiz, { noteId });
   putQuestions = (qs: QuizQuestion[]) =>
     Promise.all(qs.map((q) => this.store.put(COLLECTIONS.quiz, q)));
+  /* A new quiz replaces the note's old questions and answers: otherwise old
+     questions came back mixed with the new ones after a restart. */
+  replaceQuestions = async (noteId: string, qs: QuizQuestion[]) => {
+    const [oldQs, oldAs] = await Promise.all([this.questionsFor(noteId), this.attemptsFor(noteId)]);
+    await Promise.all([
+      ...oldQs.map((q) => this.store.delete(COLLECTIONS.quiz, q.id)),
+      ...oldAs.map((a) => this.store.delete(COLLECTIONS.attempts, a.id)),
+    ]);
+    await this.putQuestions(qs);
+  };
   attemptsFor = (noteId: string) =>
     this.store.where<QuizAttempt>(COLLECTIONS.attempts, { noteId });
   putAttempt = (a: QuizAttempt) => this.store.put(COLLECTIONS.attempts, a);

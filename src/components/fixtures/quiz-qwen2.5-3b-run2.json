@@ -1,0 +1,156 @@
+[
+  {
+    "type": "mcq",
+    "topic": "Cellular Respiration Overview",
+    "difficulty": "intermediate",
+    "question": "What is the net gain of ATP from one molecule of glucose in glycolysis?",
+    "options": [
+      "0 ATP",
+      "1 ATP",
+      "2 ATP",
+      "4 ATP"
+    ],
+    "correctIndex": 2,
+    "explanation": "Glycolysis produces 2 ATP as a net gain per glucose molecule.",
+    "id": "4a584daf-0925-4ce4-bcd5-dc3dcd05031a",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Glycolysis",
+    "difficulty": "intermediate",
+    "question": "How many ATP are used up during the investment phase of glycolysis?",
+    "options": [
+      "2 ATP",
+      "4 ATP",
+      "6 ATP",
+      "8 ATP"
+    ],
+    "correctIndex": 0,
+    "explanation": "The investment phase of glycolysis uses 2 ATP.",
+    "id": "dd3853cd-fe04-4d42-bc1f-71d300bb66d8",
+    "noteId": "n1"
+  },
+  {
+    "type": "fill_blank",
+    "topic": "Pyruvate Oxidation",
+    "difficulty": "intermediate",
+    "question": "Each pyruvate loses one carbon as ___, making 1 NADH.",
+    "options": [
+      "glucose",
+      "acetyl-CoA",
+      "pyruvate",
+      "CO2"
+    ],
+    "correctIndex": 3,
+    "explanation": "Pyruvate oxidation results in the loss of one carbon as CO2, producing 1 NADH.",
+    "id": "1200267c-c366-4f57-b457-7ff622760cda",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Citric Acid Cycle",
+    "difficulty": "intermediate",
+    "question": "How many ATP are produced per acetyl-CoA in the citric acid cycle?",
+    "options": [
+      "1 ATP",
+      "2 ATP",
+      "3 ATP",
+      "4 ATP"
+    ],
+    "correctIndex": 0,
+    "explanation": "Each acetyl-CoA generates 1 ATP in the citric acid cycle.",
+    "id": "0b618697-d578-4a73-b272-f281f7b07ff8",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Oxidative Phosphorylation",
+    "difficulty": "intermediate",
+    "question": "What is the final electron acceptor in oxidative phosphorylation?",
+    "options": [
+      "NAD+",
+      "FAD",
+      "O2",
+      "ATP"
+    ],
+    "correctIndex": 2,
+    "explanation": "Oxygen (O2) is the final electron acceptor in oxidative phosphorylation.",
+    "id": "11acf183-995e-49be-a516-552b7ffa962a",
+    "noteId": "n1"
+  },
+  {
+    "type": "true_false",
+    "topic": "Fermentation",
+    "difficulty": "intermediate",
+    "question": "Fermentation makes more ATP than aerobic respiration for each glucose molecule.",
+    "correctIndex": 1,
+    "explanation": "Fermentation makes only 2 ATP per glucose, while aerobic respiration typically makes around 30 to 32 ATP.",
+    "id": "a59abbd8-1583-48d2-a7dd-01b4b19595e6",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Glycolysis",
+    "difficulty": "intermediate",
+    "question": "How many NADH are produced per pyruvate during the citric acid cycle?",
+    "options": [
+      "0 NADH",
+      "1 NADH",
+      "2 NADH",
+      "3 NADH"
+    ],
+    "correctIndex": 1,
+    "explanation": "Each pyruvate produces 1 NADH during the citric acid cycle.",
+    "id": "09a572af-694f-4b3c-a96b-bec9de262439",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Oxidative Phosphorylation",
+    "difficulty": "intermediate",
+    "question": "In oxidative phosphorylation, what is the role of ATP synthase?",
+    "options": [
+      "Transporting electrons",
+      "Splitting glucose",
+      "Moving protons to generate a gradient",
+      "Creating ATP from ADP and Pi"
+    ],
+    "correctIndex": 3,
+    "explanation": "ATP synthase uses the proton gradient created by the electron transport chain to produce ATP.",
+    "id": "2fedf07f-f5e2-4a96-a30e-ef7f4d127e66",
+    "noteId": "n1"
+  },
+  {
+    "type": "fill_blank",
+    "topic": "Fermentation",
+    "difficulty": "intermediate",
+    "question": "Muscle cells and some bacteria use lactic acid fermentation, converting pyruvate into ____.",
+    "options": [
+      "glucose",
+      "lactate",
+      "carbon dioxide",
+      "ethanol"
+    ],
+    "correctIndex": 1,
+    "explanation": "Lactic acid fermentation converts pyruvate into lactate in muscle cells.",
+    "id": "502916c3-9fa3-4ce9-a673-cdfab080bdbd",
+    "noteId": "n1"
+  },
+  {
+    "type": "mcq",
+    "topic": "Cellular Respiration Stages",
+    "difficulty": "intermediate",
+    "question": "In which stage does glycolysis occur?",
+    "options": [
+      "Mitochondrial Matrix",
+      "Cytoplasm",
+      "Nucleus",
+      "Endoplasmic Reticulum"
+    ],
+    "correctIndex": 1,
+    "explanation": "Glycolysis takes place in the cytoplasm of the cell.",
+    "id": "22c6c540-6d6e-4739-9bc9-2b24ead7b6cd",
+    "noteId": "n1"
+  }
+]

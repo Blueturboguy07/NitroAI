@@ -101,6 +101,10 @@ export interface QuizQuestion {
   options: string[]; // mcq / true_false
   correctIndex: number; // index into options; for fill_blank, 0 and options[0] is the answer
   explanation: string;
+  /* The place in the quiz as made (0-based). The store returns rows in key
+     order, so the view sorts by this (blind test r2, problem 13). Old quizzes
+     have none. */
+  order?: number;
 }
 
 export interface QuizAttempt {
@@ -110,6 +114,9 @@ export interface QuizAttempt {
   topic: string;
   correct: boolean;
   at: number;
+  /* What the person chose (option index) or typed (fill_blank), so the marks
+     come back after a restart (blind test r2, problem 13). */
+  chosen?: number | string;
 }
 
 /* ---- Podcast ------------------------------------------------------------ */

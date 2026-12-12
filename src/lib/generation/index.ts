@@ -1,6 +1,7 @@
 /* Generation tasks. Each takes an Engine (cloud or local — identical interface)
    and returns domain objects. Persistence is the caller's job. */
 
+import { normalizeQuiz } from "../study/quiz";
 import type { Engine, ChatMessage, CompletionOptions, StructuredOptions, TokenHandler } from "../engine/types";
 import { EngineError, isFiltered, isIncomplete } from "../engine/types";
 import type {
@@ -526,22 +527,33 @@ export async function generateQuiz(
   const difficulty = opts.difficulty ?? "intermediate";
   const types = opts.types ?? ["mcq", "true_false", "fill_blank"];
   const content = studyContent(note);
-  const { questions } = await structuredToFit<{
-    questions: Omit<QuizQuestion, "id" | "noteId">[];
-  }>(
-    engine,
-    {
-      system: quizSystem({ count, difficulty, types }),
-      messages: [{ role: "user", content }],
-      schema: quizSchema as unknown as Record<string, unknown>,
-      schemaName: "quiz",
-      tier: "strong",
-      maxTokens: STUDY_MAX_TOKENS,
-      reasoningEffort: REASONING_EFFORT,
-    },
-    "quiz",
-  );
-  return questions.map((q) => ({ ...q, id: uuid(), noteId: note.id }));
+  /* Blind test r2, problem 7: a small local model can return questions the
+     screen cannot show (a true_false with no options crashed the Quiz tab).
+     Every question is checked and made whole here; what cannot be fixed is
+     dropped. One more try when nothing usable came back. */
+  for (let attempt = 1; ; attempt++) {
+    const { questions } = await structuredToFit<{ questions: unknown }>(
+      engine,
+      {
+        system: quizSystem({ count, difficulty, types }),
+        messages: [{ role: "user", content }],
+        schema: quizSchema as unknown as Record<string, unknown>,
+        schemaName: "quiz",
+        tier: "strong",
+        maxTokens: STUDY_MAX_TOKENS,
+        reasoningEffort: REASONING_EFFORT,
+      },
+      "quiz",
+    );
+    const usable = normalizeQuiz(questions);
+    if (usable.length) return usable.map((q, i) => ({ ...q, order: i, id: uuid(), noteId: note.id }));
+    if (attempt >= 2) {
+      throw new EngineError(
+        "The AI model returned no question that the app can show. Press Generate quiz to try again.",
+        "unknown",
+      );
+    }
+  }
 }
 
 /* ---- Chat --------------------------------------------------------------- */
