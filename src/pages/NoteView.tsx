@@ -27,19 +27,23 @@ import ExplainerPanel from "../components/ExplainerPanel";
 import {
   downloadText,
   exportDocxHtml,
+  exportFileName,
   exportMarkdown,
-  printPdf,
+  exportPdf,
+  type PdfResult,
 } from "../lib/export";
 import { now } from "../lib/ids";
 import type { Block, Note } from "../lib/types";
 
+/* `word` shows under the icon (the icons alone had no labels); `label` is
+   the full name for the tooltip and screen readers. */
 const railViews = [
-  { view: "editor", icon: FileText, label: "Editor" },
-  { view: "chat", icon: MessageCircle, label: "Chat" },
-  { view: "podcast", icon: Mic, label: "Podcast" },
-  { view: "video", icon: Clapperboard, label: "Explainer video" },
-  { view: "flashcards", icon: Layers, label: "Flashcards" },
-  { view: "quiz", icon: ListChecks, label: "Quiz" },
+  { view: "editor", icon: FileText, label: "Editor", word: "Editor" },
+  { view: "chat", icon: MessageCircle, label: "Chat", word: "Chat" },
+  { view: "podcast", icon: Mic, label: "Podcast", word: "Podcast" },
+  { view: "video", icon: Clapperboard, label: "Explainer video", word: "Video" },
+  { view: "flashcards", icon: Layers, label: "Flashcards", word: "Flashcards" },
+  { view: "quiz", icon: ListChecks, label: "Quiz", word: "Quiz" },
 ];
 
 export default function NoteView() {
@@ -73,7 +77,7 @@ export default function NoteView() {
 
   return (
     <div className="flex h-full bg-bg">
-      <aside className="flex w-16 shrink-0 flex-col items-center border-r border-edge bg-panel py-4">
+      <aside className="flex w-20 shrink-0 flex-col items-center border-r border-edge bg-panel py-4">
         <button
           onClick={() => navigate("/")}
           className="rounded-lg p-2 text-ink-dim hover:bg-card-hover hover:text-ink"
@@ -81,14 +85,15 @@ export default function NoteView() {
         >
           <Menu className="size-5" />
         </button>
-        <nav className="mt-6 flex flex-col gap-2">
-          {railViews.map(({ view: v, icon: Icon, label }) => (
+        <nav aria-label="Note tools" className="mt-6 flex flex-col gap-1.5">
+          {railViews.map(({ view: v, icon: Icon, label, word }) => (
             <NavLink
               key={v}
               to={`/notes/${id}/${v}`}
               title={label}
+              aria-label={label}
               className={({ isActive }) =>
-                `rounded-xl p-2.5 ${
+                `flex w-[72px] flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 ${
                   isActive
                     ? "bg-card text-ink shadow-soft"
                     : "text-ink-dim hover:bg-card-hover hover:text-ink"
@@ -96,6 +101,7 @@ export default function NoteView() {
               }
             >
               <Icon className="size-5" />
+              <span className="text-[11px] font-semibold leading-tight">{word}</span>
             </NavLink>
           ))}
         </nav>
@@ -224,13 +230,34 @@ function EditorView({
 
 function ExportMenu({ note }: { note: Note }) {
   const [open, setOpen] = useState(false);
+  /* What "Export PDF" did in the desktop app: the file it saved, or why not. */
+  const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  async function savePdf() {
+    setNotice(null);
+    const r: PdfResult = await exportPdf(note);
+    if (r.ok && r.path) setNotice({ text: `Saved ${r.path.split(/[\\/]/).pop()}`, title: r.path });
+    else if (!r.ok && !r.canceled) setNotice({ text: r.error ?? "NitroAI could not save the PDF. Please try again." });
+  }
+
   const items: [string, () => void][] = [
-    ["Export Markdown", () => downloadText(`${note.title}.md`, exportMarkdown(note), "text/markdown")],
-    ["Export PDF", () => printPdf(note)],
-    ["Export Word", () => downloadText(`${note.title}.doc`, exportDocxHtml(note), "application/msword")],
+    ["Export Markdown", () => downloadText(exportFileName(note.title, "md"), exportMarkdown(note), "text/markdown")],
+    ["Export PDF", () => void savePdf()],
+    ["Export Word", () => downloadText(exportFileName(note.title, "doc"), exportDocxHtml(note), "application/msword")],
   ];
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-2">
+      {notice && (
+        <span role="status" title={notice.title} className="max-w-64 truncate text-xs font-semibold text-ink-dim">
+          {notice.text}
+        </span>
+      )}
       <button
         onClick={() => setOpen((o) => !o)}
         className="rounded-lg p-2 text-ink-dim hover:bg-card-hover hover:text-ink"
@@ -241,7 +268,7 @@ function ExportMenu({ note }: { note: Note }) {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-edge bg-card p-1 shadow-modal">
+          <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-edge bg-card p-1 shadow-modal">
             {items.map(([label, fn]) => (
               <button
                 key={label}

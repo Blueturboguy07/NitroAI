@@ -23,6 +23,7 @@ import type { IngestInput } from "../lib/ingest";
 import { createNoteFromSources } from "../lib/generation/pipeline";
 import { describeError, type ShownError } from "../lib/publik";
 import { ErrorNotice } from "../components/PublikNotice";
+import { Elapsed, LocalSlowNote } from "../components/WaitTime";
 import { exportMarkdown, downloadText } from "../lib/export";
 import { discardLecture, lectureOf } from "../lib/ingest/lecture";
 import { uuid, now } from "../lib/ids";
@@ -255,8 +256,10 @@ export default function Dashboard() {
               <Icon className="size-5 text-accent" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-display font-bold">{title}</span>
-              <span className="block truncate text-sm text-ink-faint">{subtitle}</span>
+              {/* Two lines, not one: at the default window size one line
+                  cut the titles ("Blank doc...", "Document..."). */}
+              <span className="line-clamp-2 font-display font-bold">{title}</span>
+              <span className="line-clamp-2 text-sm text-ink-faint">{subtitle}</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-ink-faint transition group-hover:translate-x-0.5" />
           </button>
@@ -435,7 +438,7 @@ export default function Dashboard() {
           onClose={() => setModal(null)}
         />
       )}
-      {job && <JobOverlay job={job} onStop={job.stage === "ingest" ? stopJob : null} />}
+      {job && <JobOverlay job={job} local={prefs.mode === "local"} onStop={job.stage === "ingest" ? stopJob : null} />}
       {folderModalOpen && (
         <NewFolderModal onCreate={createFolder} onClose={() => setFolderModalOpen(false)} />
       )}
@@ -650,16 +653,20 @@ function Empty({ title, sub }: { title: string; sub: string }) {
   );
 }
 
-function JobOverlay({ job, onStop }: { job: Job; onStop?: (() => void) | null }) {
+export function JobOverlay({ job, local = false, onStop }: { job: Job; local?: boolean; onStop?: (() => void) | null }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-[440px] max-w-[90vw] rounded-modal bg-card p-8 shadow-modal">
-        {/* A spinner only, deliberately: long steps (YouTube pulls, big PDFs)
-            can't report granular progress, and a stalled bar reads as frozen. */}
+        {/* A spinner, deliberately: long steps (YouTube pulls, big PDFs)
+            can't report granular progress, and a stalled bar reads as frozen.
+            The time that has passed shows that the job still runs. */}
         <div className="flex items-center gap-3">
-          <Loader2 className="size-6 animate-spin text-accent" />
-          <h2 className="font-display text-xl font-bold">{job.message}</h2>
+          <Loader2 className="size-6 shrink-0 animate-spin text-accent" />
+          <h2 className="font-display text-xl font-bold">
+            {job.message} <Elapsed since={job.createdAt} />
+          </h2>
         </div>
+        {local && <LocalSlowNote className="mt-2 pl-9" />}
         {job.files && job.files.length > 1 && (
           <ul className="mt-4 space-y-1.5">
             {job.files.map((f, i) => (
