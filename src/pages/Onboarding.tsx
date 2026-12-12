@@ -4,11 +4,11 @@ import { ChevronDown, ChevronRight, Cloud, Cpu, KeyRound, PenLine } from "lucide
 import { detectProvider, saveApiKey } from "../lib/engine/keys";
 import { getEnginePrefs } from "../lib/prefs";
 import { localSetupStatus } from "../lib/localSetup";
-import { fetchPublikStatus, fetchPublikWallet, openExternal, provisionPublik, publikUrl, type PublikStatus } from "../lib/publik";
+import { fetchPublikStatus, fetchPublikWallet, openExternal, provisionPublik, publikUrl, type PublikStatus, type PublikWallet } from "../lib/publik";
 import { DISCLOSURE_VERSION, otherWays, settings as publikCopy } from "../lib/publikCopy";
 import LocalSetupModal from "../components/LocalSetupModal";
 import { PublikDisclosure } from "../components/PublikNotice";
-import PublikWelcomeCard from "../components/PublikWelcome";
+import PublikWelcomeCard, { PublikLinkedCard } from "../components/PublikWelcome";
 import { useApp } from "../lib/app";
 import type { EngineMode } from "../lib/types";
 
@@ -55,6 +55,9 @@ export default function Onboarding() {
   const [othersOpen, setOthersOpen] = useState(false);
   /* The one press opened the claim page; the card waits for the link. */
   const [linkOpened, setLinkOpened] = useState(false);
+  /* The wallet of a computer that the Sign in with publik gate already
+     linked: the card then shows the balance and Start, not "link" again. */
+  const [linkedWallet, setLinkedWallet] = useState<PublikWallet | null>(null);
   const provider = detectProvider(apiKey.trim());
   const ready = mode === "local" || (mode === "cloud" && provider !== null);
   const publikOffered = publik?.available === true;
@@ -114,6 +117,9 @@ export default function Onboarding() {
     setPublikError(null);
     const r = await provisionPublik(DISCLOSURE_VERSION, publik?.state === "disconnected");
     if (r.ok && r.state === "ready") {
+      // No new mint: the gate made the key and (in a packaged app) linked it.
+      const w = r.minted ? null : await fetchPublikWallet();
+      if (w?.claim_state === "claimed") setLinkedWallet(w);
       setPublik(r);
       setProvisioned(r);
       setBusy(false);
@@ -151,6 +157,20 @@ export default function Onboarding() {
       return;
     }
     enter("local");
+  }
+
+  if (provisioned && linkedWallet) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center bg-bg px-6">
+        <div className="flex items-center gap-2">
+          <PenLine className="size-7 text-accent" />
+          <span className="font-display text-2xl font-bold tracking-tight">nitro ai</span>
+        </div>
+        <div className="mt-8 w-full max-w-3xl">
+          <PublikLinkedCard wallet={linkedWallet} onStart={() => enter("publik")} />
+        </div>
+      </div>
+    );
   }
 
   if (provisioned) {

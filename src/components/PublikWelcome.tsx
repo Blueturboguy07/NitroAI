@@ -10,8 +10,8 @@
    says that instead of "$0.00 of free use". */
 
 import { ExternalLink, Zap } from "lucide-react";
-import { dollars, openExternal, publikUrl, type PublikStatus } from "../lib/publik";
-import { cta, whyItCosts } from "../lib/publikCopy";
+import { dollars, openExternal, publikUrl, type PublikStatus, type PublikWallet } from "../lib/publik";
+import { cta, linked, PUBLIK_PRICING_URL, whyItCosts } from "../lib/publikCopy";
 
 type StarterFields = Pick<PublikStatus, "starterMicros" | "balanceMicros" | "claimUrl">;
 
@@ -87,6 +87,53 @@ export default function PublikWelcomeCard({
         </button>
       </div>
       <p className="mt-3 text-xs text-ink-faint">{unlinkedAtZero(status) ? cta.laterHintUnlinked : cta.laterHint}</p>
+    </div>
+  );
+}
+
+/* An active plan in a wallet reply (the server sends { kind: "none" } for none). */
+function planLabel(w: PublikWallet): string | null {
+  const plan = w.plan as { kind?: string; label?: string | null } | undefined;
+  if (!plan || plan.kind === "none" || typeof plan.label !== "string" || !plan.label.trim()) return null;
+  return plan.label.trim();
+}
+
+/* The computer is already linked (the Sign in with publik gate did it): show
+   what there is to spend and ONE way on. Never "link" again, never a grant. */
+export function PublikLinkedCard({ wallet, onStart }: { wallet: PublikWallet; onStart: () => void }) {
+  const plan = planLabel(wallet);
+  const hasUse = plan !== null || wallet.balance_micros > 0;
+  return (
+    <div className="rounded-card border-2 border-accent bg-card p-6 text-left shadow-soft" data-testid="publik-linked-card">
+      <div className="flex items-center gap-2">
+        <Zap className="size-5 text-accent" />
+        <h2 className="font-display text-xl font-bold">{linked.title}</h2>
+      </div>
+      <p className="mt-3 font-display text-2xl font-bold text-ink" data-testid="publik-linked-balance">
+        {plan ? linked.plan(plan) : linked.balance(dollars(wallet.balance_micros))}
+      </p>
+      <p className="mt-2 text-sm text-ink-dim">{hasUse ? whyItCosts : linked.empty}</p>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {hasUse ? (
+          <button type="button" onClick={onStart} className="rounded-xl bg-accent px-5 py-2.5 font-display font-bold text-white hover:bg-accent-hover">
+            {linked.startLabel}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => openExternal(PUBLIK_PRICING_URL)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-5 py-2.5 font-display font-bold text-white hover:bg-accent-hover"
+            >
+              {linked.addPlanLabel}
+              <ExternalLink className="size-3.5" />
+            </button>
+            <button type="button" onClick={onStart} className="rounded-xl border border-edge bg-panel px-5 py-2.5 font-display font-bold text-ink-dim hover:text-ink">
+              {linked.laterLabel}
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

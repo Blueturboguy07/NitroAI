@@ -285,3 +285,49 @@ describe("Onboarding — publik API default", () => {
     expect(screen.getByRole("button", { name: "Get started" })).toBeDisabled();
   });
 });
+
+/* Blind test r2, problem 9 (9 of 10 sessions): the Sign in with publik gate
+   had already linked this computer ("Linked. Go back to NitroAI."), and the
+   first-run card still asked "Link this computer & pick a plan" and promised
+   a link grant. A linked computer gets the balance and ONE "Start" button;
+   the plan offer shows only when nothing is left to spend. */
+describe("Onboarding — the computer is already linked by the sign-in gate", () => {
+  const GATE_LINKED = { ...READY, claimUrl: "https://publikhq.com/claim/HK7F-2QWD", starterMicros: null, balanceMicros: null };
+
+  it("with money on the account: the balance and one Start button, no link or plan button, no new browser page", async () => {
+    stubServer(GATE_LINKED, () => ({ ok: true, minted: false, ...GATE_LINKED }), () => ({ balance_micros: 8_150_000, claim_state: "claimed", plan: { kind: "none", label: null } }));
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    await renderOnboarding();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Continue with publik API" }));
+    const card = await screen.findByTestId("publik-linked-card");
+    expect(card).toHaveTextContent("This computer is linked to your publik account.");
+    expect(card).toHaveTextContent("$8.15 left");
+    expect(screen.queryByRole("button", { name: /Link this computer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pick a plan/i })).not.toBeInTheDocument();
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(primaryButtons(card)).toEqual([start]);
+    expect(open).not.toHaveBeenCalled();
+    await user.click(start);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("nitroai.prefs") ?? "{}")).toMatchObject({ mode: "publik", onboarded: true, publikDisclosureAck: 2 }));
+  });
+
+  it("at $0.00 with no plan: says so, names the 7-day free trial and the free local mode, offers a plan, and Later still enters", async () => {
+    stubServer(GATE_LINKED, () => ({ ok: true, minted: false, ...GATE_LINKED }), () => ({ balance_micros: 0, claim_state: "claimed", plan: { kind: "none", label: null } }));
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    await renderOnboarding();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Continue with publik API" }));
+    const card = await screen.findByTestId("publik-linked-card");
+    expect(card).toHaveTextContent("$0.00 left");
+    expect(card).toHaveTextContent("the 7-day free trial (a card is needed)");
+    expect(card).toHaveTextContent("free on this computer");
+    expect(card.textContent).not.toMatch(/\$0\.05|free use/);
+    await user.click(screen.getByRole("button", { name: /Add a plan or pack/ }));
+    expect(open).toHaveBeenCalledWith("https://publikhq.com/developers#plans", "_blank", "noopener");
+    await user.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("nitroai.prefs") ?? "{}")).toMatchObject({ mode: "publik", onboarded: true }));
+  });
+});

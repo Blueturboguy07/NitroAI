@@ -64,6 +64,19 @@ export const cta = {
   dismissLabel: "Dismiss",
 };
 
+/* The first-run card when the Sign in with publik gate has already linked
+   this computer (blind test r2, problem 9): the balance and one Start
+   button; the plan offer only when nothing is left to spend. */
+export const linked = {
+  title: "This computer is linked to your publik account.",
+  balance: (amount: string) => `${amount} left`,
+  plan: (label: string) => `Your plan: ${label}`,
+  startLabel: "Start",
+  empty: `Nothing is left to spend. Start ${FREE_TRIAL}, or add a plan or pack. You can also run NitroAI free on this computer: Settings > AI Engine > Other ways to run NitroAI > Fully local.`,
+  addPlanLabel: "Add a plan or pack",
+  laterLabel: "Later",
+};
+
 export const disclosure = {
   title: "NitroAI uses publik API",
   intro:
