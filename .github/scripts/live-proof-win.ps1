@@ -299,13 +299,26 @@ function TryMenuCheckInner {
 # ---------- 1. the live feed ----------
 Step 'The live feed (what the app will read)'
 $feed = Join-Path $Out 'latest.yml'
-Invoke-WebRequest -Uri $FeedUrl -OutFile $feed -UseBasicParsing
-Invoke-WebRequest -Uri "$FeedUrl.sig" -OutFile "$feed.sig" -UseBasicParsing
+# The feed and its .sig are two URLs that publik's CDN keeps for up to 300 s each. In the first minutes
+# after publik takes in a release, one can still be the old file and the other the new one: the
+# signature then does not verify (an app refuses that feed in silence and asks again at its next check).
+# Wait up to 8 minutes for a matching pair that serves EXPECT; each miss is a NOTE line.
+$feedOk = $false
+for ($try = 1; $try -le 17; $try++) {
+  Invoke-WebRequest -Uri $FeedUrl -OutFile $feed -UseBasicParsing
+  Invoke-WebRequest -Uri "$FeedUrl.sig" -OutFile "$feed.sig" -UseBasicParsing
+  $liveVersion = ((Select-String -Path $feed -Pattern "^version: '(.*)'$").Matches[0].Groups[1].Value)
+  & node (Join-Path $RepoRoot 'scripts/publik-update-feed.cjs') verify $feed | Out-Host
+  if ($LASTEXITCODE -eq 0) {
+    if ($liveVersion -eq $Expect) { $feedOk = $true; break }
+    Note "try ${try}: the live feed serves $liveVersion (signed), not $Expect yet"
+  } else {
+    Note "try ${try}: the live feed ($liveVersion) and its .sig do not match yet (the verify output is above)"
+  }
+  Start-Sleep 30
+}
 Get-Content $feed | Write-Host
-& node (Join-Path $RepoRoot 'scripts/publik-update-feed.cjs') verify $feed
-if ($LASTEXITCODE -ne 0) { Fail "the live feed's signature does not verify with the app's public key" }
-$liveVersion = ((Select-String -Path $feed -Pattern "^version: '(.*)'$").Matches[0].Groups[1].Value)
-if ($liveVersion -ne $Expect) { Fail "publik serves $liveVersion, the run expects $Expect (start this run only when the feed serves $Expect)" }
+if (-not $feedOk) { Fail "after 8 minutes the live feed still does not serve a signed $Expect (last: $liveVersion; start this run only when the feed serves $Expect)" }
 Pass "publik's live feed serves $liveVersion, signed with the publik update key"
 $feedSha = ((Select-String -Path $feed -Pattern "^\s+sha512: '(.*)'$").Matches[0].Groups[1].Value)
 

@@ -23,8 +23,11 @@ TEAM_ID=R5R3ZS54LV
 FROM="${FROM_TAG#v}"
 APP="/Applications/$NAME.app"
 EXE="$APP/Contents/MacOS/$NAME"
-DMG="NitroAI-mac-$ARCH.dmg"
-ZIP="NitroAI-mac-$ARCH.zip"
+# File names: 0.2.12 and older ship one dmg/zip per CPU (NitroAI-mac-arm64.*, NitroAI-mac-x64.*); 0.2.13 and
+# newer ship ONE universal file (NitroAI-mac-universal.*). DMG = the FROM_TAG installer (section 2);
+# ZIP = the update file the updater takes from the live feed (section 1).
+DMG=""
+ZIP=""
 FEED_URL="https://publikhq.com/api/updates/$SLUG/latest-mac.yml"
 UPDATER_CACHE="$HOME/Library/Caches/$SLUG-updater"
 SHIPIT="$HOME/Library/Caches/$BUNDLE_ID.ShipIt"
@@ -328,16 +331,45 @@ launchctl setenv PUBLIK_API_KEY "$FAKE_KEY"
 step "The live feed (what the app will read)"
 LIVE="$OUT/live-feed/latest-mac.yml" # the signature's trusted comment names the file: keep its name
 mkdir -p "$OUT/live-feed"
-curl -fsS "$FEED_URL" -o "$LIVE" || fail "cannot read $FEED_URL"
-curl -fsS "$FEED_URL.sig" -o "$LIVE.sig" || fail "cannot read $FEED_URL.sig"
-cat "$LIVE"
-node "$REPO_ROOT/scripts/publik-update-feed.cjs" verify "$LIVE" | tee -a "$OUT/live-feed/verify.txt" \
-  || fail "the live feed's signature does not verify with the app's public key"
-live_version="$(sed -n "s/^version: '\(.*\)'$/\1/p" "$LIVE")"
-[ "$live_version" = "$EXPECT" ] || fail "publik serves $live_version, the run expects $EXPECT (start this run only when the feed serves $EXPECT)"
+# The feed and its .sig are two URLs that publik's CDN keeps for up to 300 s each. In the first minutes
+# after publik takes in a release, one can still be the old file and the other the new one: the
+# signature then does not verify (an app refuses that feed in silence and asks again at its next check).
+# Wait up to 8 minutes for a matching pair that serves EXPECT; each miss is a NOTE line.
+feed_ok=0
+for try in $(seq 1 17); do
+  curl -fsS "$FEED_URL" -o "$LIVE" || fail "cannot read $FEED_URL"
+  curl -fsS "$FEED_URL.sig" -o "$LIVE.sig" || fail "cannot read $FEED_URL.sig"
+  live_version="$(sed -n "s/^version: '\(.*\)'$/\1/p" "$LIVE")"
+  if node "$REPO_ROOT/scripts/publik-update-feed.cjs" verify "$LIVE" > "$OUT/live-feed/verify.txt" 2>&1; then
+    [ "$live_version" = "$EXPECT" ] && { feed_ok=1; break; }
+    note "try $try: the live feed serves $live_version (signed), not $EXPECT yet"
+  else
+    note "try $try: the live feed ($live_version) and its .sig do not match yet: $(tail -1 "$OUT/live-feed/verify.txt")"
+  fi
+  sleep 30
+done
+cat "$LIVE"; cat "$OUT/live-feed/verify.txt"
+[ "$feed_ok" = 1 ] || fail "after 8 minutes the live feed still does not serve a signed $EXPECT (last: $live_version; start this run only when the feed serves $EXPECT)"
 pass "publik's live feed serves $live_version, signed with the publik update key"
+# The zip that electron-updater's MacUpdater takes: on Apple silicon a file with "arm64" in its name when
+# the feed has one; otherwise only files without "arm64" (an Intel Mac, or a feed with one universal zip).
+feed_zips="$(sed -n "s/^  - url: '\(.*\)'$/\1/p" "$LIVE" | sed 's#.*/##' | grep '\.zip$' || true)"
+if [ "$ARCH" = arm64 ] && printf '%s\n' "$feed_zips" | grep -q arm64; then
+  ZIP="$(printf '%s\n' "$feed_zips" | grep arm64 | head -1)"
+else
+  ZIP="$(printf '%s\n' "$feed_zips" | grep -v arm64 | head -1 || true)"
+fi
+[ -n "$ZIP" ] || fail "the live feed lists no zip that the updater takes on $ARCH (feed zips: $(echo $feed_zips))"
+pass "the updater on $ARCH takes $ZIP from the live feed (feed zips: $(echo $feed_zips))"
 FEED_ZIP_SHA512="$(awk -v f="/$ZIP'" 'index($0, f) { getline; sub(/^ *sha512: /, ""); gsub(/'"'"'/, ""); print; exit }' "$LIVE")"
 echo "feed sha512 of $ZIP: $FEED_ZIP_SHA512"
+[ -n "$FEED_ZIP_SHA512" ] || fail "the live feed has no sha512 for $ZIP"
+
+# The installer of FROM_TAG: its per-CPU dmg (0.2.12 and older), else the universal dmg (0.2.13 and newer).
+for cand in "NitroAI-mac-$ARCH.dmg" "NitroAI-mac-universal.dmg"; do
+  if curl -fsIL -o /dev/null "https://github.com/$REPO/releases/download/$FROM_TAG/$cand"; then DMG="$cand"; break; fi
+done
+[ -n "$DMG" ] || fail "$FROM_TAG has neither NitroAI-mac-$ARCH.dmg nor NitroAI-mac-universal.dmg"
 
 # ---------- 2. download as a user does ----------
 step "Download $DMG of $FROM_TAG (the release asset publik's listing links)"
