@@ -11,7 +11,7 @@
 //   ui.close();                              // the gate window goes away; open the app's window
 //
 // Closing the gate window before the gate resolves quits the app: there is no way past it.
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, shell } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,8 +22,13 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-function page(screen, appName) {
-  const buttons = screen.buttons
+/* The action of the "Copy link" button. The gate window handles it itself (it copies screen.link)
+   and does not report it to the module. */
+export const COPY_LINK = "copy_link";
+
+export function page(screen, appName) {
+  const all = screen.link ? [...screen.buttons, { action: COPY_LINK, label: "Copy link" }] : screen.buttons;
+  const buttons = all
     .map((b, i) => `<button type="button"${i === 0 ? ' class="primary" autofocus' : ""} data-action="${esc(b.action)}">${esc(b.label)}</button>`)
     .join("");
   return `<!doctype html><html><head><meta charset="utf-8">
@@ -39,6 +44,8 @@ function page(screen, appName) {
   h1 { font-size: 20px; line-height: 1.25; margin: 0 0 10px; }
   p { margin: 0 0 10px; }
   .note { opacity: .7; }
+  .link { -webkit-user-select: text; user-select: text; cursor: text; word-break: break-all; font-size: 13px;
+    padding: 6px 8px; border-radius: 6px; background: rgba(127,127,127,.12); }
   .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
   button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #c8c8c8; background: #fff; color: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
@@ -53,10 +60,14 @@ function page(screen, appName) {
 <h1>${esc(screen.title)}</h1>
 <p>${esc(screen.body)}</p>
 ${screen.note ? `<p class="note">${esc(screen.note)}</p>` : ""}
+${screen.link ? `<p class="link">${esc(screen.link)}</p>` : ""}
 <div class="buttons">${buttons}</div>
 </main><script>
   for (const b of document.querySelectorAll("button")) {
-    b.addEventListener("click", () => { if (window.publikGate) window.publikGate.press(b.dataset.action); });
+    b.addEventListener("click", () => {
+      if (window.publikGate) window.publikGate.press(b.dataset.action);
+      if (b.dataset.action === "${COPY_LINK}") { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 2000); }
+    });
   }
 </script></body></html>`;
 }
@@ -66,10 +77,11 @@ ${screen.note ? `<p class="note">${esc(screen.note)}</p>` : ""}
  * button pressed; when `signal` aborts (the poll saw the sign-in), the promise stays pending
  * and the next `show` replaces the screen. `close()` ends the gate and closes the window.
  */
-export function electronGateUI({ appName = app.getName(), width = 480, height = 380 } = {}) {
+export function electronGateUI({ appName = app.getName(), width = 480, height = 440 } = {}) {
   let win = null;
   let done = false;
   let pending = null;
+  let link = null; // the sign-in link the screen shows, for "Copy link"
 
   function create() {
     win = new BrowserWindow({
@@ -90,7 +102,12 @@ export function electronGateUI({ appName = app.getName(), width = 480, height = 
   }
 
   function onPress(event, action) {
-    if (!win || event.sender !== win.webContents || !pending) return;
+    if (!win || event.sender !== win.webContents) return;
+    if (String(action) === COPY_LINK) {
+      if (link) clipboard.writeText(link);
+      return;
+    }
+    if (!pending) return;
     const resolve = pending;
     pending = null;
     resolve(String(action));
@@ -102,6 +119,7 @@ export function electronGateUI({ appName = app.getName(), width = 480, height = 
       if (!win) create();
       return new Promise((resolve) => {
         pending = resolve;
+        link = typeof screen.link === "string" && /^https:\/\//.test(screen.link) ? screen.link : null;
         signal.addEventListener("abort", () => { if (pending === resolve) pending = null; }, { once: true });
         win.setTitle(screen.title);
         win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page(screen, appName))}`).catch(() => {});
