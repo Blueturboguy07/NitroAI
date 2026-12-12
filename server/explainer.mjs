@@ -1,14 +1,18 @@
 /* "Explainer video": slides + a voice in, one .mp4 out.
  *
+ *   GET  /api/explainer/status   → { ffmpeg, canDownload, downloadBytes }
+ *   POST /api/explainer/prepare  → { ok: true } | { ok: false, error, code }
  *   POST /api/explainer/render   body { slides: [{ png, audio }] } (base64)
  *                                → { id, seconds }
  *
  * The page writes the script (fast tier), draws each slide as a PNG and gets
- * each slide's voice from the app's text-to-speech call. This route only
- * joins them: every slide is shown for as long as its voice runs. It uses
- * the same ffmpeg as "Trim the solve-time gaps" (lecture.mjs: found on this
- * computer, never downloaded) and saves into the same folder, so the video
- * is played by GET /api/lecture/video?id= and removed by /api/lecture/delete.
+ * each slide's voice from the app's text-to-speech call. The voice is paid,
+ * so the page calls /prepare FIRST: it gets ffmpeg (ffmpeg.mjs: this
+ * computer's, else the pinned build, downloaded once) and says no before
+ * anything is paid. /render only joins the files: every slide is shown for
+ * as long as its voice runs. It uses the same ffmpeg as "Trim the solve-time
+ * gaps" and saves into the same folder, so the video is played by
+ * GET /api/lecture/video?id= and removed by /api/lecture/delete.
  *
  * It is an /api/* route: the one guard (localGuard.mjs) runs first. The
  * files are checked before ffmpeg sees them: a PNG must start as a PNG, a
@@ -20,7 +24,8 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { NEEDS_FFMPEG_MESSAGE, TEMP_PREFIX, findFfmpeg, lectureFiles, moveFile, runFfmpeg, videoEncoder } from "./lecture.mjs";
+import { TEMP_PREFIX, lectureFiles, moveFile, runFfmpeg, videoEncoder } from "./lecture.mjs";
+import { ffmpegErrorText, ffmpegSource } from "./ffmpeg.mjs";
 import { parseMediaInfo } from "./lecturePlan.mjs";
 
 export const EXPLAINER_LIMITS = { slides: 12, pngBytes: 4 * 1024 * 1024, audioBytes: 8 * 1024 * 1024, bodyBytes: 48 * 1024 * 1024 };
@@ -150,21 +155,56 @@ function readJson(req, limit) {
   });
 }
 
+/* An ensure failure as an answer: 503 when this computer needs ffmpeg
+   installed by hand, 502 when the download failed. */
+function sendToolError(res, err, extra = {}) {
+  const code = err?.code ?? "ffmpeg_download";
+  sendJson(res, code === "needs_ffmpeg" ? 503 : 502, { ...extra, error: ffmpegErrorText(err, "Making a video"), code });
+}
+
 /* The handler for /api/explainer/*. Returns true when it answered.
-   `ffmpeg`, `render` (tests): as in createLectureHandler. */
-export function createExplainerHandler({ mediaDir, ffmpeg, render = renderExplainer, tmpRoot } = {}) {
+   `binDir`: where the pinned ffmpeg is kept (as yt-dlp).
+   `ffmpeg`, `ffmpegTool`, `render` (tests): as in createLectureHandler. */
+export function createExplainerHandler({ mediaDir, binDir, ffmpeg, ffmpegTool, render = renderExplainer, tmpRoot } = {}) {
   let busy = false;
+  const tool = ffmpegSource({ binDir, ffmpeg, tool: ffmpegTool });
   return async function handleExplainer(req, res, url) {
     if (!url.pathname.startsWith("/api/explainer/")) return false;
+    const method = String(req.method).toUpperCase();
+
+    if (url.pathname === "/api/explainer/status") {
+      if (method !== "GET") return sendJson(res, 405, { error: "use GET" }), true;
+      return sendJson(res, 200, await tool.status()), true;
+    }
+
+    // Before the voice is recorded (it is paid): get ffmpeg now, or say no.
+    if (url.pathname === "/api/explainer/prepare") {
+      if (method !== "POST") return sendJson(res, 405, { error: "use POST" }), true;
+      if (!mediaDir) return sendJson(res, 503, { ok: false, error: "This server has no folder for videos." }), true;
+      const stop = new AbortController();
+      res.on("close", () => stop.abort());
+      try {
+        await tool.ensure({ signal: stop.signal });
+      } catch (err) {
+        if (!stop.signal.aborted) sendToolError(res, err, { ok: false });
+        return true;
+      }
+      return sendJson(res, 200, { ok: true }), true;
+    }
+
     if (url.pathname !== "/api/explainer/render") return sendJson(res, 404, { error: "unknown endpoint" }), true;
-    if (String(req.method).toUpperCase() !== "POST") return sendJson(res, 405, { error: "use POST" }), true;
+    if (method !== "POST") return sendJson(res, 405, { error: "use POST" }), true;
     if (!mediaDir) return sendJson(res, 503, { error: "This server has no folder for videos." }), true;
     const body = await readJson(req, EXPLAINER_LIMITS.bodyBytes);
     if (body === null) return sendJson(res, 413, { error: "The slides are too large to send (over 48 MB)." }), true;
     const checked = checkExplainerBody(body);
     if (checked.error) return sendJson(res, 400, { error: checked.error }), true;
-    const bin = ffmpeg === undefined ? await findFfmpeg() : ffmpeg;
-    if (!bin) return sendJson(res, 503, { error: NEEDS_FFMPEG_MESSAGE.replace("Trimming a video", "Making a video"), code: "needs_ffmpeg" }), true;
+    let bin;
+    try {
+      bin = await tool.ensure();
+    } catch (err) {
+      return sendToolError(res, err), true;
+    }
     if (busy) return sendJson(res, 409, { error: "NitroAI is already making a video. Wait for it to finish, then try again." }), true;
 
     busy = true;

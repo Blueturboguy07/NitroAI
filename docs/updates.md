@@ -15,8 +15,10 @@ does not update itself: a new version is a manual download, as before.
    If the signature is missing or wrong, the app stops there. It downloads nothing.
 3. The feed must name this app (`publikApp: nitroai`) and give a sha512 for each file.
 4. electron-updater downloads the file that the feed names. It refuses the file if its sha512 is not the
-   one in the signed feed. Windows downloads the NSIS installer. macOS downloads the zip for its chip: a
-   Mac with Apple silicon takes the file with `arm64` in its name, an Intel Mac takes the other one.
+   one in the signed feed. Windows downloads the NSIS installer. macOS downloads the zip. Since 0.2.13
+   there is one universal zip (`NitroAI-mac-universal.zip`, Apple silicon + Intel). With no file that has
+   `arm64` in its name, electron-updater gives every Mac that zip (up to 0.2.12 a Mac with Apple silicon
+   took the `arm64` file and an Intel Mac the `x64` one).
    Squirrel.Mac also refuses an app that does not satisfy the code signature of the running app (same
    bundle ID `com.nitroai.app`, same Developer ID team). This keeps the permissions macOS gave the app.
 5. The app asks: "NitroAI X is ready to install. Restart now?" **Later** installs the update when you quit.

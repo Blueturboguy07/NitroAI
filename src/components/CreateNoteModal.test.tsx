@@ -283,6 +283,19 @@ describe("CreateNoteModal: Trim the solve-time gaps", () => {
     expect(go).toBeEnabled();
   });
 
+  it("no ffmpeg on this computer, but the app can get it: no warning, and the trim can start", async () => {
+    const paths = status({ ffmpeg: false, canDownload: true, message: null });
+    const { onGenerate, link, box, go } = open();
+    fireEvent.change(link, { target: { value: YT } });
+    fireEvent.click(box);
+    await vi.waitFor(() => expect(paths).toEqual(["/api/lecture/status"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/needs ffmpeg/)).not.toBeInTheDocument();
+    expect(go).toBeEnabled();
+    fireEvent.click(go);
+    expect(onGenerate).toHaveBeenCalledWith([{ kind: "youtube", url: YT, trimGaps: true }]);
+  });
+
   it("no local server (a static site): says that the desktop app is needed", async () => {
     status("<html></html>", "text/html");
     const { link, box, go } = open();

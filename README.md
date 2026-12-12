@@ -8,18 +8,17 @@
 
 | Your computer | Download |
 | --- | --- |
-| 🍎 **Mac** — Apple Silicon (M1 / M2 / M3 / M4 — most Macs since ~2020) | **[⬇ Download for Mac](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-mac-arm64.dmg)** |
-| 🍎 **Mac** — older Intel models | **[⬇ Download for Intel Mac](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-mac-x64.dmg)** |
+| 🍎 **Mac** — Apple Silicon and Intel (one file for every Mac) | **[⬇ Download for Mac](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-mac-universal.dmg)** |
 | 🪟 **Windows** — 10 or 11 | **[⬇ Download for Windows](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-Setup-Windows.exe)** |
-| 🐧 **Linux** — 64-bit | **[⬇ Download for Linux](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-Linux-x86_64.AppImage)** |
-
-*Not sure which Mac you have?* Click the Apple menu () at the top-left of your screen → **About This Mac**. If it says **Apple M1/M2/M3/M4**, use the Apple Silicon link; if it says **Intel**, use the Intel link.
+| 🐧 **Linux** — Ubuntu, Debian, Mint (64-bit) | **[⬇ Download for Linux (.deb)](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-Linux-x86_64.deb)** |
+| 🐧 **Linux** — any other 64-bit system | **[⬇ Download the AppImage](https://github.com/Blueturboguy07/NitroAI/releases/latest/download/NitroAI-Linux-x86_64.AppImage)** |
 
 **After it downloads,** open the file and follow the installer. The very first time you launch NitroAI:
 
 - **On Mac** — it just opens on a double-click, no warnings. ✅ (The app is signed and notarized by Apple.)
-- **On Windows** — you'll see a blue *"Windows protected your PC"* box the first time. That's normal for a brand-new app — click **More info → Run anyway** and it opens (and won't ask again). [Step-by-step below.](#first-time-opening-on-windows)
-- **On Linux** — a downloaded AppImage isn't executable yet. Either right-click it → **Properties** → tick **Allow executing file as program**, or run `chmod +x NitroAI-Linux-x86_64.AppImage` once. Then double-click it (or run `./NitroAI-Linux-x86_64.AppImage`). There's nothing to install.
+- **On Windows** — the installer is not signed yet, so Windows can warn twice. In **Edge**, the download can stop with *"isn't commonly downloaded"*: click **…** next to the file → **Keep** → **Show more** → **Keep anyway**. When you open it, a blue *"Windows protected your PC"* box can show: click **More info → Run anyway** (it won't ask again). [Step-by-step below.](#first-time-opening-on-windows)
+- **On Linux (.deb)** — double-click the file and press **Install** in the software center, or run `sudo apt install ~/Downloads/NitroAI-Linux-x86_64.deb`. NitroAI is then in your app menu.
+- **On Linux (AppImage)** — a downloaded AppImage isn't executable yet. Either right-click it → **Properties** → tick **Allow executing file as program**, then double-click it. Or in a terminal: `cd ~/Downloads && chmod +x NitroAI-Linux-x86_64.AppImage && ./NitroAI-Linux-x86_64.AppImage`.
 
 > **Just want to use NitroAI?** The links above are everything you need — enjoy. **Are you a developer?** Don't download the installer; [run it from source](#for-developers) instead so you have the code. You can also browse all versions on the [Releases page](https://github.com/Blueturboguy07/NitroAI/releases/latest).
 
@@ -35,14 +34,21 @@ NitroAI is an open-source, local-first study app. Point it at a document, a webs
 
 ### First time opening on Windows
 
-The Windows installer isn't code-signed yet, so Windows Defender **SmartScreen** stops it the first time with a blue popup: *"Windows protected your PC."* The app is fine — this happens to every new app that doesn't have a (paid) Windows certificate. To run it:
+The Windows installer isn't code-signed yet, so Windows can stop it twice. The app is fine — this happens to every new app that doesn't have a Windows certificate.
+
+**In Edge, at download:** the download can stop with *"NitroAI-Setup-Windows.exe isn't commonly downloaded."*
+
+1. Click **…** next to the file in the downloads list, then **Keep**.
+2. In the box that says *"Publisher: Unknown"*, click **Show more**, then **Keep anyway**.
+
+**At first run:** Windows Defender **SmartScreen** can show a blue popup: *"Windows protected your PC."* To run it:
 
 1. Click the small **More info** link in that popup.
 2. A **Run anyway** button appears at the bottom — click it. Windows remembers your choice and won't ask again.
 
 If you don't see "Run anyway," instead **right-click the downloaded `NitroAI-Setup-Windows.exe` → Properties**, tick **Unblock** near the bottom, click **OK**, then run it.
 
-> **Maintainers:** the SmartScreen warning disappears entirely once the Windows build is signed with an Authenticode certificate (macOS is already signed/notarized in this repo). See [Signing your own builds](#signing-your-own-builds) — add the `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` secrets and it's automatic. (Note: brand-new Windows certs can still show SmartScreen until they build up download "reputation," unless you buy an EV certificate.)
+> **Maintainers:** the warnings go away once the Windows build is signed (macOS is already signed/notarized in this repo). CI signs with Azure Artifact Signing when the six secrets `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` and `AZURE_SIGNING_PROFILE` exist (`electron-builder.cjs`); without them the build is unsigned. (Note: brand-new Windows certs can still show SmartScreen until they build up download "reputation," unless you buy an EV certificate.)
 
 ## How it works
 
@@ -53,12 +59,12 @@ NitroAI is a small desktop shell around a local web app. When you open it, the a
 A class video often has long stretches where the teacher says "take a few minutes on this" and nobody teaches. Paste a YouTube link in **Website link**, tick **Trim the solve-time gaps**, and NitroAI downloads the video, cuts those stretches, and gives you the shorter video (play it on the note, or **Save video**) and the notes.
 
 - It finds a gap from two signals: silence in the sound (`ffmpeg -af silencedetect`) and the caption times (a long stretch with no speech, and teacher phrases such as "take a few minutes"). Speech is never cut. Pauses shorter than 30 seconds stay.
-- **It needs [ffmpeg](https://ffmpeg.org) on your computer** (Mac: `brew install ffmpeg`; Windows: `winget install ffmpeg`; Linux: `sudo apt install ffmpeg`). NitroAI does not download ffmpeg. Without it, the option tells you so and the usual YouTube notes still work.
+- **It uses [ffmpeg](https://ffmpeg.org).** NitroAI uses the ffmpeg on your computer. If there is none, it downloads a GPL build of ffmpeg 6.1.1 from [github.com/eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) on first use (about 19 to 30 MB), checks its SHA-256 and keeps it in the app's data folder. ffmpeg is third-party software under the GPL; NitroAI does not change it.
 - The video stays on your computer (the app's data folder, `lectures/`). It is deleted when you delete the note.
 
 ### Explainer video
 
-On a note, the **Explainer video** view makes a short slide video with a voice from the notes (for example from a PDF). It has two steps. **Write the script** is one call on the fast model: 5 to 8 slides, each with a title, 2 to 4 points and a voice-over. **Make the video** records the voice with the app's text-to-speech (the same call as the podcast), draws the slides, and joins them with ffmpeg on your computer. The view shows how many characters the voice will read before you start it; one video reads at most 4,800 characters. It needs ffmpeg, and publik API or an OpenAI key for the voice.
+On a note, the **Explainer video** view makes a short slide video with a voice from the notes (for example from a PDF). It has two steps. **Write the script** is one call on the fast model: 5 to 8 slides, each with a title, 2 to 4 points and a voice-over. **Make the video** records the voice with the app's text-to-speech (the same call as the podcast), draws the slides, and joins them with ffmpeg on your computer. NitroAI gets ffmpeg first (see above), before it records the voice, so a video that cannot be made costs nothing. A retry after a failed video does not pay for the voice again. The view shows how many characters the voice will read before you start it; one video reads at most 4,800 characters. It needs publik API or an OpenAI key for the voice.
 
 ### Three ways to run the AI
 
@@ -79,7 +85,7 @@ To turn it off, set `DO_NOT_TRACK=1` (or `PUBLIK_TELEMETRY=0`) in the environmen
 
 ## Updates
 
-On macOS and Windows, NitroAI checks publik's signed update feed at launch, every 24 hours and from **Check for Updates…** in the menu (macOS: the NitroAI menu; Windows: Help). It downloads an update in the background, verifies it, and asks you to restart. Linux: download the new AppImage by hand. Details, the feed contract, key rotation and roll back: [docs/updates.md](docs/updates.md).
+On macOS and Windows, NitroAI checks publik's signed update feed at launch, every 24 hours and from **Check for Updates…** in the menu (macOS: the NitroAI menu; Windows: Help). It downloads an update in the background, verifies it, and asks you to restart. Linux: download the new .deb or AppImage by hand. Details, the feed contract, key rotation and roll back: [docs/updates.md](docs/updates.md).
 
 ## For developers
 
@@ -98,9 +104,9 @@ npm run app      # build, then launch the full desktop shell (Electron)
 Build installers locally:
 
 ```bash
-npm run dist:mac    # → release/NitroAI-mac-<arch>.dmg
+npm run dist:mac    # → release/NitroAI-mac-universal.dmg (Apple silicon + Intel)
 npm run dist:win    # → release/NitroAI-Setup-Windows.exe
-npm run dist:linux  # → release/NitroAI-Linux-x86_64.AppImage
+npm run dist:linux  # → release/NitroAI-Linux-x86_64.AppImage and .deb
 ```
 
 Or let CI do it: push a tag (`git tag v0.1.0 && git push --tags`) and the

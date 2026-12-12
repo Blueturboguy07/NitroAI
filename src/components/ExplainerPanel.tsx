@@ -6,7 +6,7 @@ import { EngineError } from "../lib/engine/types";
 import { describeError, type ShownError } from "../lib/publik";
 import { ErrorNotice } from "./PublikNotice";
 import { contentFor, explainerVoiceChars, generateExplainerScript } from "../lib/generation";
-import { buildExplainerVideo } from "../lib/explainer/video";
+import { buildExplainerVideo, hasVoiceClips } from "../lib/explainer/video";
 import { discardLecture, fetchLectureVideo, formatClock } from "../lib/ingest/lecture";
 import { now } from "../lib/ids";
 import type { Explainer, Note } from "../lib/types";
@@ -20,7 +20,10 @@ export default function ExplainerPanel({ note, onNote }: { note: Note; onNote: (
   const explainer = note.explainer ?? null;
   const [writing, setWriting] = useState(false);
   const [building, setBuilding] = useState<string | null>(null); // the progress line
-  const [err, setErr] = useState<ShownError | null>(null);
+  const [err, setErr] = useState<ShownError | null>(null); // the script step
+  // The video step: shown next to its button (a long page: an error at the
+  // top was out of view, and users pressed again and paid again).
+  const [videoErr, setVideoErr] = useState<ShownError | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
 
@@ -64,6 +67,7 @@ export default function ExplainerPanel({ note, onNote }: { note: Note; onNote: (
   async function writeScript() {
     if (!engine || writing || building) return;
     setErr(null);
+    setVideoErr(null);
     setWriting(true);
     try {
       const slides = await generateExplainerScript(engine, note);
@@ -80,13 +84,14 @@ export default function ExplainerPanel({ note, onNote }: { note: Note; onNote: (
   async function makeVideo() {
     if (!engine || !explainer || building || writing) return;
     setErr(null);
-    setBuilding("Recording the voice…");
+    setVideoErr(null);
+    setBuilding("Getting ready…");
     try {
       const made = await buildExplainerVideo(engine, explainer.slides, { onProgress: setBuilding });
       if (explainer.videoId) void discardLecture(explainer.videoId);
       await save({ ...explainer, videoId: made.id, seconds: made.seconds });
     } catch (e) {
-      setErr(shown(e, "Something went wrong making the video. Please try again."));
+      setVideoErr(shown(e, "Something went wrong making the video. Please try again."));
     } finally {
       setBuilding(null);
     }
@@ -197,6 +202,14 @@ export default function ExplainerPanel({ note, onNote }: { note: Note; onNote: (
                         </button>
                       )}
                     </div>
+                    {videoErr && !building && (
+                      <div className="flex flex-col gap-1.5">
+                        <ErrorNotice err={videoErr} />
+                        {hasVoiceClips(explainer.slides) && (
+                          <p className="text-sm text-ink-dim">The voice is already recorded. Press the button to try again. You do not pay for the voice again.</p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

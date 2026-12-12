@@ -40,20 +40,23 @@ export default function CreateNoteModal({
   const [refused, setRefused] = useState<string[]>([]);
   /* "Trim the solve-time gaps" (YouTube links only, off by default). */
   const [trim, setTrim] = useState(false);
-  /* Why the trim cannot run here (no ffmpeg, no local server); null: it can. */
+  /* Why the trim cannot run here (no ffmpeg and none to get, no local
+     server); null: it can. With no ffmpeg on this computer, the local server
+     gets it on the first trim, so that is not a problem. */
   const [trimProblem, setTrimProblem] = useState<string | null>(null);
   const { icon: Icon, iconBg } = meta[source];
   const youtube = source === "link" && isYoutube(url.trim());
   const trimOn = trim && youtube;
   const ready = (source === "link" ? url.trim().length > 0 : files.length > 0) && !(trimOn && trimProblem);
 
-  // The trim needs ffmpeg on this computer: say so before the long job starts.
+  // The trim needs ffmpeg: say so before the long job starts when this
+  // computer has none and the local server cannot get it.
   useEffect(() => {
     if (!trimOn) return;
     let alive = true;
     void lectureStatus().then((s) => {
       if (!alive) return;
-      setTrimProblem(s === null ? NO_LOCAL_SERVER_MESSAGE : s.ffmpeg ? null : s.message || "Trimming a video needs ffmpeg on this computer.");
+      setTrimProblem(s === null ? NO_LOCAL_SERVER_MESSAGE : s.ffmpeg || s.canDownload ? null : s.message || "Trimming a video needs ffmpeg on this computer.");
     });
     return () => {
       alive = false;

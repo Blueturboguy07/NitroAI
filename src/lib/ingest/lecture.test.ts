@@ -57,6 +57,9 @@ describe("the texts", () => {
     expect(trimProgressText("analyze", 0)).toBe("Finding the solve-time gaps…");
     expect(trimProgressText("render", 0.6)).toBe("Cutting the video… 60%");
     expect(trimProgressText("save", 1)).toBe("Saving the trimmed video…");
+    // No ffmpeg on this computer: the server gets it first (one time).
+    expect(trimProgressText("tool", 0, 29_354_986)).toBe("Getting the video tool (one time, about 29 MB)…");
+    expect(trimProgressText("tool", 0)).toBe("Getting the video tool (one time)…");
   });
 
   it("lectureOf reads a note's trimmed video, and only a real id", () => {
@@ -122,6 +125,13 @@ describe("ingestLectureTrim", () => {
     await expect(ingestLectureTrim(URL_)).rejects.toThrow("yt-dlp failed: Video unavailable");
   });
 
+  it("no ffmpeg yet: the first line says the video tool is being fetched (one time)", async () => {
+    server(() => sse([{ phase: "tool", progress: 0, bytes: 19_246_198 }, { phase: "download", progress: 0.5 }, { phase: "done", id: ID, title: "T", transcript: "words here", hasAudio: false, summary: SUMMARY }]));
+    const lines: string[] = [];
+    await ingestLectureTrim(URL_, { onProgress: (m) => lines.push(m) });
+    expect(lines).toEqual(["Getting the video tool (one time, about 19 MB)…", "Downloading the video… 50%"]);
+  });
+
   it("a static site (the app shell answers, not the server) and a stream that ends early are errors, not a hang", async () => {
     server(() => new Response("<html></html>", { headers: { "content-type": "text/html" } }));
     await expect(ingestLectureTrim(URL_)).rejects.toThrow(NO_LOCAL_SERVER_MESSAGE);
@@ -137,7 +147,10 @@ describe("ingestLectureTrim", () => {
 
   it("lectureStatus: ffmpeg or not, and null when there is no local server", async () => {
     server(() => sse([]), { "/api/lecture/status": () => new Response(JSON.stringify({ ffmpeg: false, message: "needs ffmpeg" }), { headers: { "content-type": "application/json" } }) });
-    expect(await lectureStatus()).toEqual({ ffmpeg: false, message: "needs ffmpeg" });
+    expect(await lectureStatus()).toEqual({ ffmpeg: false, canDownload: false, message: "needs ffmpeg" });
+    // No ffmpeg here, but the server can get it: no message, the trim can run.
+    server(() => sse([]), { "/api/lecture/status": () => new Response(JSON.stringify({ ffmpeg: false, canDownload: true, message: null }), { headers: { "content-type": "application/json" } }) });
+    expect(await lectureStatus()).toEqual({ ffmpeg: false, canDownload: true, message: null });
     server(() => sse([]), { "/api/lecture/status": () => new Response("<html></html>", { headers: { "content-type": "text/html" } }) });
     expect(await lectureStatus()).toBe(null);
   });
