@@ -93,6 +93,12 @@ export const disclosure = {
   termsLink: "publik API terms",
 };
 
+/* Under "balance too low" (blind test r2, problem 14): the free way. */
+export const localFree = {
+  label: "Run NitroAI free on this computer",
+  where: "(Settings > AI Engine > Other ways to run NitroAI > Fully local).",
+};
+
 /* publik first (founder, 2026-11-02): every other way to run the app sits
    below publik, in one section that starts closed. */
 export const otherWays = {

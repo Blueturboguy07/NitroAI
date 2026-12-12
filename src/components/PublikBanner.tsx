@@ -21,6 +21,7 @@ import {
   type PublikBalance,
 } from "../lib/publik";
 import { cta, whyItCosts } from "../lib/publikCopy";
+import { LocalFreeLine } from "./PublikNotice";
 
 interface Shown {
   key: string;
@@ -93,6 +94,7 @@ export default function PublikBanner() {
       >
         <X className="size-3.5" />
       </button>
+      {shown.key.startsWith("credit:") && <LocalFreeLine compact />}
     </div>
   );
 }
