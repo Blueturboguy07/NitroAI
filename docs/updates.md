@@ -27,6 +27,14 @@ does not update itself: a new version is a manual download, as before.
 A failure in the background is silent (the log has it). A manual check always shows its result.
 `PUBLIK_UPDATES=0` in the environment stops the automatic checks. The CI launch tests set it.
 
+One exception (macOS, since 0.2.14). Squirrel.Mac cannot replace an app that runs from a read-only place: the
+mounted disk image, or a quarantined copy that macOS runs translocated (opened from Downloads). It refuses with
+"Cannot update while running on a read-only volume". The person then gets plain words, once per start, also
+after a background check (`startUpdates({ onReadOnlyPlace })`, else a box that says to move the app). NitroAI
+also asks at each start outside Applications: "Move NitroAI to your Applications folder?" [Move to Applications]
+[Not now] (`electron/move-to-applications.cjs`; the Move button shows at most once per start). It never asks
+when `PUBLIK_SELF_TEST`, `PUBLIK_UPDATER_TEST`, `CI` or `NITROAI_NO_MOVE_PROMPT` is set.
+
 ## The feed contract (what publik serves)
 
 | Request | Response |

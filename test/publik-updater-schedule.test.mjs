@@ -15,7 +15,7 @@ import Module, { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const UPDATER = require.resolve('../electron/publik-updater.cjs');
-const { startUpdates } = require(UPDATER);
+const { startUpdates, isReadOnlyPlaceError } = require(UPDATER);
 const DAY = 24 * 60 * 60 * 1000;
 
 let current = null; // the fakes of the running test
@@ -193,4 +193,90 @@ test('"Later" installs nothing now; the update installs when the app quits', asy
   assert.equal(f.dialogs.length, 2);
   assert.equal(f.dialogs[1].message, 'NitroAI 0.2.8 is ready to install.');
   assert.equal(f.autoUpdater.checks.length, 1, 'no new download');
+});
+
+// Check U1 (Dec 13 2026): from the disk image or a translocated Downloads copy, Squirrel.Mac refuses every
+// update with this error. electron-updater sends it twice (Squirrel's event, then the failed download).
+const SQUIRREL_READ_ONLY = 'Cannot update while running on a read-only volume. The application is on a read-only volume. Please move the application and try again. If you\'re on macOS Sierra or later, you\'ll need to move the application out of the Downloads directory. See https://github.com/Squirrel/Squirrel.Mac/issues/182 for more information.';
+function squirrelReadOnly() {
+  const e = new Error(SQUIRREL_READ_ONLY);
+  e.domain = 'SQRLUpdaterErrorDomain';
+  return e;
+}
+
+test('isReadOnlyPlaceError: Squirrel.Mac read-only refusals on macOS only', () => {
+  assert.equal(isReadOnlyPlaceError(squirrelReadOnly(), 'darwin'), true);
+  assert.equal(isReadOnlyPlaceError(Object.assign(new Error('x'), { code: 'EROFS' }), 'darwin'), true);
+  assert.equal(isReadOnlyPlaceError(new Error('Read-only file system (os error 30)'), 'darwin'), true);
+  assert.equal(isReadOnlyPlaceError(squirrelReadOnly(), 'win32'), false);
+  assert.equal(isReadOnlyPlaceError(new Error('net::ERR_INTERNET_DISCONNECTED'), 'darwin'), false);
+  assert.equal(isReadOnlyPlaceError(null, 'darwin'), false);
+});
+
+test('macOS, read-only place: the app box once per start (background), again for a manual check; never the raw error', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const f = setUp({ platform: 'darwin', version: '0.2.12', latest: '0.2.13' });
+  const calls = [];
+  startUpdates({ slug: 'nitroai', appName: 'NitroAI', onReadOnlyPlace: (info) => { calls.push(info); } });
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  await settle();
+  assert.deepEqual(calls, [{ version: '0.2.13' }], 'one call for the two events');
+  assert.equal(f.dialogs.length, 0, 'no "Could not update." box with Squirrel\'s text');
+  vi.advanceTimersByTime(DAY); // the daily check fails the same way: no second box in this start
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  await settle();
+  assert.equal(f.autoUpdater.checks.length, 2);
+  assert.equal(calls.length, 1);
+  checkItem(f.menu(), 'darwin').click(); // a manual check always answers
+  await settle();
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  await settle();
+  assert.equal(calls.length, 2);
+  assert.ok(f.dialogs.every((d) => !/Squirrel|read-only|Could not update/i.test(`${d.message} ${d.detail}`)), JSON.stringify(f.dialogs));
+});
+
+test('macOS, read-only place, no app box: plain words that say to move the app to Applications', async () => {
+  const f = setUp({ platform: 'darwin', version: '0.2.12', latest: '0.2.13' });
+  startUpdates({ slug: 'nitroai', appName: 'NitroAI' });
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  await settle();
+  await settle();
+  assert.equal(f.dialogs.length, 1);
+  assert.equal(f.dialogs[0].message, 'NitroAI can install updates only from the Applications folder.');
+  assert.equal(f.dialogs[0].detail, 'NitroAI 0.2.13 is available. Quit NitroAI, drag it into the Applications folder in Finder, and open it from there. Then NitroAI installs the update.');
+  assert.deepEqual(f.dialogs[0].buttons, ['OK']);
+});
+
+test('Windows: the same text is not a place error (background silent, manual "Could not update.")', async () => {
+  const f = setUp({ platform: 'win32', version: '0.2.12', latest: '0.2.13' });
+  const calls = [];
+  startUpdates({ slug: 'nitroai', appName: 'NitroAI', onReadOnlyPlace: (info) => { calls.push(info); } });
+  f.autoUpdater.emit('error', squirrelReadOnly());
+  await settle();
+  assert.equal(f.dialogs.length, 0);
+  assert.equal(calls.length, 0);
+});
+
+test('a failed download is no unhandled promise rejection (the crash log stays clean)', async () => {
+  const f = setUp({ platform: 'darwin', version: '0.2.12', latest: '0.2.13' });
+  const seen = [];
+  const onRejection = (reason) => { seen.push(reason); };
+  process.on('unhandledRejection', onRejection);
+  try {
+    f.autoUpdater.checkForUpdates = () => {
+      f.autoUpdater.checks.push(Date.now());
+      const downloadPromise = Promise.reject(squirrelReadOnly());
+      return Promise.resolve({ updateInfo: { version: '0.2.13' }, downloadPromise });
+    };
+    startUpdates({ slug: 'nitroai', appName: 'NitroAI', onReadOnlyPlace: () => {} });
+    for (let i = 0; i < 5; i += 1) await settle();
+    assert.equal(f.autoUpdater.checks.length, 1);
+    assert.deepEqual(seen, []);
+  } finally {
+    process.off('unhandledRejection', onRejection);
+  }
 });

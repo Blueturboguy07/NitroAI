@@ -46,7 +46,7 @@ vi.mock("electron", async () => {
 });
 vi.mock("node:module", async (original) => ({
   ...(await original()),
-  createRequire: () => () => ({ startUpdates: (...a) => state.startUpdates(...a) }),
+  createRequire: () => () => ({ startUpdates: (...a) => state.startUpdates(...a), createMover: (...a) => state.createMover(...a) }),
 }));
 vi.mock("../server/httpServer.mjs", () => ({
   STABLE_PORTS: [0],
@@ -103,6 +103,8 @@ beforeEach(() => {
   state.killChildren = vi.fn();
   state.ensureSignedIn = vi.fn(async () => ({}));
   state.startUpdates = vi.fn(() => ({ testHook: false }));
+  state.mover = { atStart: vi.fn(async () => false), updateBlocked: vi.fn(async () => {}) };
+  state.createMover = vi.fn(() => state.mover);
   state.showErrorBox = vi.fn();
   state.handled = [];
   state.loadURL = null;
@@ -211,5 +213,26 @@ describe("main.mjs: close and quit", () => {
     expect(state.BrowserWindow.getAllWindows()).toHaveLength(0);
     expect(state.ensureSignedIn).not.toHaveBeenCalled();
     expect(state.app.quit).not.toHaveBeenCalled();
+  });
+
+  it("the CI update proof gets no Move question", async () => {
+    state.startUpdates = vi.fn(() => ({ testHook: true }));
+    await start();
+    expect(state.mover.atStart).not.toHaveBeenCalled();
+  });
+
+  it("macOS: the Move question comes before the sign-in; an update blocked by the place goes to the mover", async () => {
+    await start();
+    expect(state.mover.atStart).toHaveBeenCalledTimes(1);
+    expect(state.mover.atStart.mock.invocationCallOrder[0]).toBeLessThan(state.ensureSignedIn.mock.invocationCallOrder[0]);
+    const { onReadOnlyPlace } = state.startUpdates.mock.calls[0][0];
+    await onReadOnlyPlace({ version: "0.2.13" });
+    expect(state.mover.updateBlocked).toHaveBeenCalledWith({ version: "0.2.13" });
+  });
+
+  it("after 'Move to Applications' nothing else starts (Electron starts NitroAI again from Applications)", async () => {
+    state.mover.atStart = vi.fn(async () => true);
+    await start();
+    expect(state.ensureSignedIn).not.toHaveBeenCalled();
   });
 });

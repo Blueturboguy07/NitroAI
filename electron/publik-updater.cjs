@@ -22,6 +22,10 @@
 //      Developer ID), which keeps the camera permission.
 //   4. Asks the user to restart. "Later" installs the update when the app quits. No forced restart.
 //   Background failures are silent (logged only). A manual check always shows its result.
+//   One exception (macOS): Squirrel.Mac cannot replace an app that runs from a read-only place (the disk image,
+//   or App Translocation = a quarantined app opened from Downloads). Then the person gets plain words once per
+//   start, also after a background check, never the raw Squirrel error: startUpdates({ onReadOnlyPlace })
+//   gives the app's own box (NitroAI: the "Move to Applications" question), else a box says to move the app.
 //   PUBLIK_UPDATES=0 in the environment stops the automatic checks (CI launch tests set it).
 //
 // Test builds only (package.json "publikUpdaterTest": true, set by .github/workflows/updater-proof.yml,
@@ -153,6 +157,24 @@ function ensureUpdateConfig(app, autoUpdater, { slug, url }) {
   autoUpdater.updateConfigPath = file;
 }
 
+/**
+ * True for Squirrel.Mac's refusal to install where the app runs: "Cannot update while running on a read-only
+ * volume. …" (SQRLUpdaterErrorDomain; the disk image or App Translocation). macOS only.
+ */
+function isReadOnlyPlaceError(e, platform = process.platform) {
+  if (platform !== 'darwin' || !e) return false;
+  return e.code === 'EROFS' || /read-only (volume|file system)/i.test(String(e.message || e));
+}
+
+/** The plain box for an update that cannot install from the app's place (apps without their own box). */
+function readOnlyPlaceBox(appName, version) {
+  return {
+    type: 'info', buttons: ['OK'], title: 'Update',
+    message: `${appName} can install updates only from the Applications folder.`,
+    detail: `${version ? `${appName} ${version} is available. ` : ''}Quit ${appName}, drag it into the Applications folder in Finder, and open it from there. Then ${appName} installs the update.`,
+  };
+}
+
 function makeLogger() {
   const line = (level) => (...a) => console[level]('[updates]', ...a);
   return { info: line('log'), warn: line('warn'), error: line('error') };
@@ -162,7 +184,7 @@ function makeLogger() {
  * Starts the updater. Returns { testHook, checkNow, menuItem }. `testHook` is true only in a test build
  * started with PUBLIK_UPDATER_TEST: the caller must then start nothing else (the hook exits the app).
  */
-function startUpdates({ slug, appName, menu = true } = {}) {
+function startUpdates({ slug, appName, menu = true, onReadOnlyPlace = null } = {}) {
   const { app } = require('electron');
   if (!slug) throw new Error('startUpdates: slug is required');
   appName = appName || app.getName();
@@ -189,7 +211,7 @@ function startUpdates({ slug, appName, menu = true } = {}) {
     return { ...off, testHook: true };
   }
 
-  const ui = updateUI({ app, autoUpdater, appName });
+  const ui = updateUI({ app, autoUpdater, appName, onReadOnlyPlace });
   if (menu) setMenuWithUpdates(appName, ui.menuItem());
   if (app.isPackaged && process.env.PUBLIK_UPDATES !== '0') {
     ui.check(false);
@@ -199,13 +221,16 @@ function startUpdates({ slug, appName, menu = true } = {}) {
 }
 
 /** Dialogs and state: silent in the background, a result for every manual check, then "Restart now?". */
-function updateUI({ app, autoUpdater, appName }) {
+function updateUI({ app, autoUpdater, appName, onReadOnlyPlace = null }) {
   const { dialog, BrowserWindow } = require('electron');
   let state = 'idle'; // idle | checking | downloading | downloaded
   let manual = false; // a manual check is in progress: show its result, including a download error
   let readyInfo = null;
   let promptedVersion = null;
   let promptOpen = false;
+  let availableVersion = null; // the version the last check found
+  let placeShown = false; // the read-only-place box showed in this start
+  let placeOpen = false;
 
   const show = (options) => {
     const parent = BrowserWindow.getFocusedWindow();
@@ -241,6 +266,7 @@ function updateUI({ app, autoUpdater, appName }) {
   });
   autoUpdater.on('update-available', (info) => {
     state = 'downloading';
+    availableVersion = (info && info.version) || null;
     if (manual) show({ type: 'info', buttons: ['OK'], title: 'Update available', message: `${appName} ${info.version} is available.`, detail: `It downloads in the background. ${appName} asks you to restart when it is ready.` });
   });
   // Ready = the file passed its sha512 (Windows), and on macOS Squirrel.Mac has also accepted its code
@@ -262,6 +288,18 @@ function updateUI({ app, autoUpdater, appName }) {
   }
   autoUpdater.on('error', (e) => {
     if (state !== 'downloaded') state = 'idle';
+    if (isReadOnlyPlaceError(e)) {
+      // electron-updater sends this error twice (Squirrel's own event, then the failed download): one box.
+      // A background check shows it once per start; a manual check shows it again.
+      const wasManual = manual;
+      manual = false;
+      if ((placeShown && !wasManual) || placeOpen) return;
+      placeShown = true;
+      placeOpen = true;
+      const box = onReadOnlyPlace ? () => onReadOnlyPlace({ version: availableVersion }) : () => show(readOnlyPlaceBox(appName, availableVersion));
+      Promise.resolve().then(box).catch((err) => autoUpdater.logger.warn(`read-only place box: ${err && err.message}`)).finally(() => { placeOpen = false; });
+      return;
+    }
     if (!manual) return; // background failure: the log has it
     manual = false;
     if (e && e.code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND') { // no feed published: no update (docs/updates.md)
@@ -284,7 +322,11 @@ function updateUI({ app, autoUpdater, appName }) {
     } else if (state !== 'idle') {
       return; // a check or a download is already running, or an update waits for a restart
     }
-    autoUpdater.checkForUpdates().catch(() => {}); // the 'error' event has it
+    // The 'error' event has every failure. The download's own promise also rejects: catch it, else each failed
+    // download is an "unhandledRejection" in the crash log.
+    autoUpdater.checkForUpdates()
+      .then((result) => { if (result && result.downloadPromise) result.downloadPromise.catch(() => {}); })
+      .catch(() => {});
   }
 
   return { check, menuItem: () => ({ label: 'Check for Updates…', click: () => check(true) }) };
@@ -368,4 +410,4 @@ function runTestHook({ app, autoUpdater, url, getVerified }) {
   autoUpdater.checkForUpdates().catch(() => {}); // the 'error' event has it
 }
 
-module.exports = { startUpdates, PublikSignedFeedProvider, checkSignedFeed, feedOptions, FEED_BASE };
+module.exports = { startUpdates, PublikSignedFeedProvider, checkSignedFeed, feedOptions, isReadOnlyPlaceError, readOnlyPlaceBox, FEED_BASE };
