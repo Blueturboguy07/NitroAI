@@ -39,6 +39,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // are CommonJS and are shared unchanged by every publik Electron app.
 const require = createRequire(import.meta.url);
 const { startUpdates } = require("./publik-updater.cjs");
+// macOS: "Move to Applications" (move-to-applications.cjs). Outside Applications an update cannot install.
+const { createMover } = require("./move-to-applications.cjs");
 
 // First of all: from here on an error nobody handled is one line in
 // <userData>/crash.log, not Electron's error box, and the app keeps running.
@@ -188,8 +190,15 @@ app.whenReady().then(async () => {
     // adds "Check for Updates…" to the menu (macOS: the NitroAI menu; Windows:
     // Help). A test build started with PUBLIK_UPDATER_TEST runs the CI update
     // proof and exits instead: nothing below starts.
-    testHook = startUpdates({ slug: "nitroai", appName: "NitroAI" }).testHook;
+    // An update that cannot install from this place (the disk image, a translocated copy from Downloads)
+    // gets the mover's plain words, never Squirrel's raw error.
+    const mover = createMover({ app, dialog, log: (line) => console.log("[move]", line) });
+    testHook = startUpdates({ slug: "nitroai", appName: "NitroAI", onReadOnlyPlace: (info) => mover.updateBlocked(info) }).testHook;
     if (testHook) return;
+
+    // macOS, outside Applications: "Move to Applications" or "Not now", once per start, before the sign-in.
+    // After a move NitroAI quits and starts again from Applications: start nothing else here.
+    if (await mover.atStart()) return;
 
     // Windows: the first file picker opens in Documents, not the program folder.
     startPickersInDocuments();
