@@ -15,6 +15,7 @@ import { useApp } from "../lib/app";
 import {
   clearApiKey,
   detectProvider,
+  isOpenRouterKey,
   loadApiKey,
   saveApiKey,
 } from "../lib/engine/keys";
@@ -139,10 +140,16 @@ export default function Settings() {
     setStatus("saving");
     setMsg("");
     try {
-      const p = detectProvider(key.trim());
-      if (!p) throw new Error("Key must start with sk- (OpenAI), sk-ant- (Anthropic) or pk_ (publik API).");
-      await createEngine({ mode: "cloud", provider: p, apiKey: key.trim() }).validate();
-      await saveApiKey(key.trim());
+      const trimmed = key.trim();
+      const p = detectProvider(trimmed);
+      if (!p) {
+        if (isOpenRouterKey(trimmed)) {
+          throw new Error("OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-), Anthropic (sk-ant-) or publik API (pk_) key.");
+        }
+        throw new Error("Key must start with sk- (OpenAI), sk-ant- (Anthropic) or pk_ (publik API).");
+      }
+      await createEngine({ mode: "cloud", provider: p, apiKey: trimmed }).validate();
+      await saveApiKey(trimmed);
       savePrefs({ ...prefs, mode: "cloud" });
       setStatus("saved");
       setTimeout(() => setStatus("idle"), 2500);

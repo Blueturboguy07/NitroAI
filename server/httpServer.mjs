@@ -231,7 +231,13 @@ async function handleApi(req, res, url, opts) {
    small fallback range only matters when something else holds the first one
    (then that launch lands on a different origin, which is the pre-existing
    behaviour, not a regression). 0 is the last resort. */
-export const STABLE_PORTS = [41763, 41764, 41765, 41766, 41767, 41768, 41769, 41770, 41771, 41772, 0];
+export const STABLE_PORTS = [
+  41763, 41764, 41765, 41766, 41767, 41768, 41769, 41770, 41771, 41772,
+  // Windows (Hyper-V, WSL) can reserve a block of 100 ports, which takes all ten above. Without these the
+  // launch got a random port each time, so a new empty library.
+  43763, 45763, 47763,
+  0,
+];
 
 /* Start the server. Returns { server, port, url }. `distDir` defaults to the
    sibling dist/ (works in dev and when packaged with app.asar layout).

@@ -126,7 +126,7 @@ export default function NoteView() {
             <span>Loading…</span>
           </div>
         ) : view === "editor" ? (
-          <EditorView note={note} onNote={setNote} />
+          <EditorView key={note.id} note={note} onNote={setNote} />
         ) : view === "chat" ? (
           <Assistant note={note} variant="hero" />
         ) : view === "podcast" ? (
@@ -154,13 +154,51 @@ function EditorView({
   const [panelOpen, setPanelOpen] = useState(true);
   const [title, setTitle] = useState(note.title);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<Note | null>(null);
+  const noteRef = useRef<Note>(note);
+  const repoRef = useRef(repo);
+  noteRef.current = note;
+  repoRef.current = repo;
 
-  function persist(patch: Partial<Note>) {
-    const next = { ...note, ...patch, updatedAt: now() };
-    onNote(next);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => repo?.putNote(next), 400);
+  function flush() {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const pending = pendingRef.current;
+    if (!pending) return;
+    pendingRef.current = null;
+    void repoRef.current?.putNote(pending);
   }
+
+  function persist(patch: Partial<Note>, immediate = false) {
+    const next = { ...noteRef.current, ...patch, updatedAt: now() };
+    noteRef.current = next;
+    pendingRef.current = next;
+    onNote(next);
+    if (immediate) {
+      flush();
+      return;
+    }
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flush, 400);
+  }
+
+  /* Flush any debounced edit before the editor unmounts or the window closes. */
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, []);
 
   function onBlocks(blocks: Block[]) {
     persist({ blocks });
@@ -172,8 +210,17 @@ function EditorView({
         <div className="flex items-center justify-between px-6 py-4">
           <input
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => persist({ title: title.trim() || "Untitled Document" })}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTitle(val);
+              persist({ title: val.trim() || "Untitled Document" });
+            }}
+            onBlur={() => {
+              const clean = title.trim() || "Untitled Document";
+              setTitle(clean);
+              if (clean !== noteRef.current.title) persist({ title: clean }, true);
+              else flush();
+            }}
             className="min-w-0 flex-1 bg-transparent font-display text-xl font-bold outline-none"
           />
           <div className="flex items-center gap-2">

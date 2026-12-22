@@ -8,10 +8,16 @@ import type { Provider } from "../types";
    paste one from their publikhq.com dashboard into the same field. */
 export const PUBLIK_KEY_FORMAT = /^pk_(live|test)_[a-z0-9]{12}_[a-z0-9]{32}$/;
 
+export function isOpenRouterKey(key: string): boolean {
+  return key.trim().startsWith("sk-or-");
+}
+
 export function detectProvider(key: string): Provider | null {
   const k = key.trim();
   if (PUBLIK_KEY_FORMAT.test(k)) return "publik";
   if (k.startsWith("sk-ant-")) return "anthropic";
+  // OpenRouter keys start with sk-or- and cannot be sent to api.openai.com.
+  if (k.startsWith("sk-or-")) return null;
   if (k.startsWith("sk-")) return "openai";
   return null;
 }
