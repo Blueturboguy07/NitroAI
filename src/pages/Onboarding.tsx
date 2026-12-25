@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Cloud, Cpu, KeyRound, PenLine } from "lucide-react";
-import { detectProvider, saveApiKey } from "../lib/engine/keys";
+import { detectProvider, isOpenRouterKey, saveApiKey } from "../lib/engine/keys";
 import { getEnginePrefs } from "../lib/prefs";
 import { localSetupStatus } from "../lib/localSetup";
 import { fetchPublikStatus, fetchPublikWallet, openExternal, provisionPublik, publikUrl, type PublikStatus, type PublikWallet } from "../lib/publik";
@@ -230,6 +230,13 @@ export default function Onboarding() {
           </span>
         )}
       </div>
+      {isOpenRouterKey(apiKey) && (
+        <p className="mt-2 text-xs font-semibold text-danger-ink">
+          {publikOffered
+            ? "OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-), Anthropic (sk-ant-) or publik API (pk_) key."
+            : "OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-) or Anthropic (sk-ant-) key."}
+        </p>
+      )}
       <p className="mt-2 text-xs text-ink-faint">
         Stored only on this computer. One key powers every feature.
       </p>
