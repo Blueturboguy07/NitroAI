@@ -5,7 +5,7 @@
  *   • Signed + notarized (recommended for public downloads) — when CSC_LINK is
  *     present (your Developer ID .p12, base64), electron-builder signs with your
  *     real certificate, enables the hardened runtime, and notarizes with Apple
- *     using APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID. The app then
+ *     using APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER. The app then
  *     opens on the first double-click with no warning at all.
  *
  *   • Ad-hoc fallback (no cert) — when those aren't set, the app is ad-hoc
@@ -22,9 +22,9 @@
 const hasCert = process.env.MAC_SIGN === "1";
 const canNotarize =
   hasCert &&
-  !!process.env.APPLE_ID &&
-  !!process.env.APPLE_APP_SPECIFIC_PASSWORD &&
-  !!process.env.APPLE_TEAM_ID;
+  !!process.env.APPLE_API_KEY &&
+  !!process.env.APPLE_API_KEY_ID &&
+  !!process.env.APPLE_API_ISSUER;
 
 // Windows: Azure Artifact Signing (owner decision, Dec 12 2026). Active ONLY
 // when all six secrets reach the build (the same names as Iris's
@@ -106,7 +106,7 @@ module.exports = {
     entitlements: "build-resources/entitlements.mac.plist",
     entitlementsInherit: "build-resources/entitlements.mac.plist",
     // electron-builder 26 wants a boolean here; notarization reads
-    // APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID from the env
+    // APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER from the env
     // (passed by the release workflow).
     notarize: canNotarize,
   },
