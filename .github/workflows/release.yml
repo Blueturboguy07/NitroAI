@@ -144,6 +144,21 @@ jobs:
             echo "publik app token present (not printed)."
           fi
 
+      # Apple's app-specific passwords are dead since December 2026 (HTTP 401).
+      # The App Store Connect key does not end. electron-builder and notarytool
+      # read it from the file and the two values below.
+      - name: Apple notary key
+        if: matrix.os == 'macos-latest'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_P8" ] || { echo "::warning::ASC_KEY_P8 is not set: the Mac app is not notarized."; exit 0; }
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/notary.p8")
+          { echo "APPLE_API_KEY=$RUNNER_TEMP/notary.p8"; echo "APPLE_API_KEY_ID=$ASC_KEY_ID"; echo "APPLE_API_ISSUER=$ASC_ISSUER_ID"; } >> "$GITHUB_ENV"
+
       - name: Build installer
         run: npm run ${{ matrix.script }}
         env:
@@ -154,9 +169,6 @@ jobs:
           # CSC_LINK is deliberately NOT passed here. Notarization reads the
           # Apple credentials. Windows Authenticode signing activates if the
           # WIN_* secrets are set. All optional — absent = ad-hoc/unsigned.
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           # Windows: Azure Artifact Signing, only when all six secrets exist
@@ -188,11 +200,7 @@ jobs:
       # is notarized, but `spctl -a -t open --context context:primary-signature`
       # rejects it ("no usable signature"). Signed, it is "Notarized Developer ID".
       - name: Sign, notarize and staple the dmg
-        if: matrix.os == 'macos-latest' && env.APPLE_ID != ''
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        if: matrix.os == 'macos-latest' && env.APPLE_API_KEY != ''
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -205,9 +213,9 @@ jobs:
             codesign --verify --verbose=2 "$dmg"
             echo "notarizing $dmg"
             xcrun notarytool submit "$dmg" \
-              --apple-id "$APPLE_ID" \
-              --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-              --team-id "$APPLE_TEAM_ID" --wait
+              --key "$APPLE_API_KEY" \
+              --key-id "$APPLE_API_KEY_ID" \
+              --issuer "$APPLE_API_ISSUER" --wait
             xcrun stapler staple "$dmg"
             xcrun stapler validate "$dmg"
             spctl -a -t open --context context:primary-signature -vv "$dmg" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"

@@ -146,9 +146,9 @@ By default the release workflow produces **ad-hoc-signed** builds — valid, but
 | --- | --- |
 | `CSC_LINK` | Your Developer ID Application cert, exported from Keychain as a `.p12`, then base64-encoded: `base64 -i cert.p12 \| pbcopy` |
 | `CSC_KEY_PASSWORD` | The password you set when exporting the `.p12` |
-| `APPLE_ID` | Your Apple ID email |
-| `APPLE_APP_SPECIFIC_PASSWORD` | An [app-specific password](https://support.apple.com/en-us/102654) for that Apple ID (not your login password) |
-| `APPLE_TEAM_ID` | Your 10-character Team ID (Apple Developer → Membership) |
+| `ASC_KEY_P8` | The text of an App Store Connect API key (`AuthKey_….p8`, App Store Connect → Users and Access → Integrations) |
+| `ASC_KEY_ID` | The ID of that key (10 characters) |
+| `ASC_ISSUER_ID` | The issuer ID on the same page |
 
 **Windows** (optional — needs an Authenticode code-signing certificate):
 
