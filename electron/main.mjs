@@ -28,8 +28,6 @@ import {
 // counts and this computer's publik key. The key stays in this process and
 // the local server; the renderer talks through /api/publik/.
 import { APP_SLUG, ensureSignedIn, hasAppToken, readCredential } from "../server/publik.mjs";
-// "Report a Bug": the call to publik, the Help menu, the Dock menu and the Windows taskbar menu.
-import report from "./electron-report.cjs";
 import { electronGateUI } from "./publik-gate.mjs";
 import { CRASH_LOG_NAME, createCrashLog, installCrashHandlers } from "./crashLog.mjs";
 import { armQuit, guardWindow, shouldQuitWhenAllClosed } from "./lifecycle.mjs";
@@ -44,8 +42,11 @@ const { startUpdates } = require("./publik-updater.cjs");
 // macOS: "Move to Applications" (move-to-applications.cjs). Outside Applications an update cannot install.
 const { createMover } = require("./move-to-applications.cjs");
 
+// "Report a Bug" (electron-report.cjs): the call to publik, the Help menu, the Dock menu and the
+// Windows taskbar menu.
+const report = require("./electron-report.cjs");
 // The id of the installer's shortcut: without it the pinned taskbar icon has no "Report a Bug".
-if (process.platform === "win32") app.setAppUserModelId("com.nitroai.app");
+if (process.platform === "win32") app.setAppUserModelId?.("com.nitroai.app");
 // PUBLIK_ORIGIN counts for reports only when it is a test server on this computer.
 const testServer = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.PUBLIK_ORIGIN ?? "") ? process.env.PUBLIK_ORIGIN : null;
 report.setupReport({ slug: APP_SLUG, app: "NitroAI", key: () => readCredential()?.key, url: testServer && `${testServer}/api/report` });
