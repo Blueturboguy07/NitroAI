@@ -57,6 +57,7 @@ export default function FlashcardsView({ note }: { note: Note }) {
   /* When the build started: "Building flashcards… 1:12" (local mode takes minutes). */
   const [startedAt, setStartedAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (error) globalThis.PublikReport?.note(error); }, [error]);
 
   const [flipped, setFlipped] = useState(false);
   const [sessionTotal, setSessionTotal] = useState(0);

@@ -27,7 +27,9 @@ import {
 // The publik module: Sign in with publik at start-up, the plan choice, usage
 // counts and this computer's publik key. The key stays in this process and
 // the local server; the renderer talks through /api/publik/.
-import { ensureSignedIn, hasAppToken } from "../server/publik.mjs";
+import { APP_SLUG, ensureSignedIn, hasAppToken, readCredential } from "../server/publik.mjs";
+// "Report a Bug": the call to publik, the Help menu, the Dock menu and the Windows taskbar menu.
+import report from "./electron-report.cjs";
 import { electronGateUI } from "./publik-gate.mjs";
 import { CRASH_LOG_NAME, createCrashLog, installCrashHandlers } from "./crashLog.mjs";
 import { armQuit, guardWindow, shouldQuitWhenAllClosed } from "./lifecycle.mjs";
@@ -41,6 +43,12 @@ const require = createRequire(import.meta.url);
 const { startUpdates } = require("./publik-updater.cjs");
 // macOS: "Move to Applications" (move-to-applications.cjs). Outside Applications an update cannot install.
 const { createMover } = require("./move-to-applications.cjs");
+
+// The id of the installer's shortcut: without it the pinned taskbar icon has no "Report a Bug".
+if (process.platform === "win32") app.setAppUserModelId("com.nitroai.app");
+// PUBLIK_ORIGIN counts for reports only when it is a test server on this computer.
+const testServer = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.PUBLIK_ORIGIN ?? "") ? process.env.PUBLIK_ORIGIN : null;
+report.setupReport({ slug: APP_SLUG, app: "NitroAI", key: () => readCredential()?.key, url: testServer && `${testServer}/api/report` });
 
 // First of all: from here on an error nobody handled is one line in
 // <userData>/crash.log, not Electron's error box, and the app keeps running.
@@ -150,7 +158,7 @@ async function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      // One bridge: "Export PDF" saves a file (exportPdf.mjs). Nothing else.
+      // The bridge: "Export PDF" saves a file (exportPdf.mjs), and "Report a Bug".
       preload: path.join(__dirname, "main-preload.cjs"),
     },
   });

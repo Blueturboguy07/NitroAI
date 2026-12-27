@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import BugButton from "../components/BugButton";
 import {
   Camera,
   CheckCircle2,
@@ -276,6 +277,9 @@ export default function Settings() {
       <div className="flex items-center gap-3">
         <SettingsIcon className="size-6 text-accent" />
         <h1 className="text-4xl font-bold tracking-tight">Settings</h1>
+        <span className="ml-auto">
+          <BugButton />
+        </span>
       </div>
       <p className="mt-1 text-lg text-ink-faint">Manage your profile, engine, and preferences</p>
 

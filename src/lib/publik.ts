@@ -336,5 +336,6 @@ export interface ShownError {
 export function describeError(e: unknown, fallback = "Something went wrong."): ShownError {
   const message = publikErrorMessage(e) ?? (e instanceof Error ? e.message : fallback);
   noteCreditError(e);
+  globalThis.PublikReport?.note(message); // "Messages" of Report a Bug
   return { message, action: creditAction(e) };
 }

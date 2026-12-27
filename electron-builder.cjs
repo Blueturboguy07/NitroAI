@@ -134,6 +134,11 @@ module.exports = {
     // The .deb needs a maintainer with an e-mail address.
     maintainer: "NitroAI contributors <Blueturboguy07@users.noreply.github.com>",
     synopsis: "AI study notes, flashcards and quizzes",
+    // "Report a Bug" on the app's icon (electron/electron-report.cjs).
+    desktop: {
+      entry: { Actions: "ReportABug;" },
+      desktopActions: { ReportABug: { Name: "Report a Bug", Exec: "nitroai --report-a-bug" } },
+    },
   },
   // The AppImage with the static runtime: it needs no libfuse2 (it uses the
   // fusermount3 of fuse3, which Ubuntu 22.04+ and other current systems ship),

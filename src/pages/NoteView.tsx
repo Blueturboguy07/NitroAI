@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BugButton from "../components/BugButton";
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import {
   ChevronLeft,
@@ -120,6 +121,8 @@ export default function NoteView() {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-y-auto">
+        {/* The editor has the button in its header. */}
+        {(!note || view !== "editor") && <BugButton floating />}
         {!note ? (
           <div className="flex h-full items-center justify-center gap-2.5 text-ink-faint">
             <Loader2 className="size-5 animate-spin text-accent" />
@@ -235,6 +238,7 @@ function EditorView({
                 Assistant
               </button>
             )}
+            {!panelOpen && <BugButton />}
           </div>
         </div>
         {/* "Trim the solve-time gaps": the shorter video, above its notes. */}
@@ -256,6 +260,7 @@ function EditorView({
               >
                 <ChevronRight className="size-4" />
               </button>
+              <BugButton />
             </div>
           </div>
           <div className="min-h-0 flex-1">
@@ -290,7 +295,11 @@ function ExportMenu({ note }: { note: Note }) {
     setNotice(null);
     const r: PdfResult = await exportPdf(note);
     if (r.ok && r.path) setNotice({ text: `Saved ${r.path.split(/[\\/]/).pop()}`, title: r.path });
-    else if (!r.ok && !r.canceled) setNotice({ text: r.error ?? "NitroAI could not save the PDF. Please try again." });
+    else if (!r.ok && !r.canceled) {
+      const text = r.error ?? "NitroAI could not save the PDF. Please try again.";
+      globalThis.PublikReport?.note(text);
+      setNotice({ text });
+    }
   }
 
   const items: [string, () => void][] = [
