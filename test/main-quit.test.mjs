@@ -46,7 +46,7 @@ vi.mock("electron", async () => {
 });
 vi.mock("node:module", async (original) => ({
   ...(await original()),
-  createRequire: () => () => ({ startUpdates: (...a) => state.startUpdates(...a), createMover: (...a) => state.createMover(...a) }),
+  createRequire: () => () => ({ startUpdates: (...a) => state.startUpdates(...a), createMover: (...a) => state.createMover(...a), setupReport: () => {} }),
 }));
 vi.mock("../server/httpServer.mjs", () => ({
   STABLE_PORTS: [0],
@@ -55,7 +55,7 @@ vi.mock("../server/httpServer.mjs", () => ({
 }));
 vi.mock("../server/ollama.mjs", () => ({ ensureServingIfProvisioned: async () => false, shutdown: () => state.shutdownOllama() }));
 vi.mock("../server/children.mjs", () => ({ killAll: () => state.killChildren() }));
-vi.mock("../server/publik.mjs", () => ({ ensureSignedIn: (...a) => state.ensureSignedIn(...a), hasAppToken: () => false }));
+vi.mock("../server/publik.mjs", () => ({ ensureSignedIn: (...a) => state.ensureSignedIn(...a), hasAppToken: () => false, readCredential: () => null, APP_SLUG: "nitroai" }));
 
 const realPlatform = process.platform;
 const before = { uncaughtException: process.listeners("uncaughtException"), unhandledRejection: process.listeners("unhandledRejection") };

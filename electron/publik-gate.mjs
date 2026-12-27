@@ -12,11 +12,14 @@
 //
 // Closing the gate window before the gate resolves quits the app: there is no way past it.
 import { app, BrowserWindow, clipboard, ipcMain, shell } from "electron";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PRELOAD = join(dirname(fileURLToPath(import.meta.url)), "publik-gate-preload.cjs");
 const CHANNEL = "publik-gate:press";
+// "Report a Bug" is there before the sign-in too. The page is a data: address, so the script goes in as text.
+const REPORT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "publik-report.js"), "utf8");
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -62,7 +65,8 @@ export function page(screen, appName) {
 ${screen.note ? `<p class="note">${esc(screen.note)}</p>` : ""}
 ${screen.link ? `<p class="link">${esc(screen.link)}</p>` : ""}
 <div class="buttons">${buttons}</div>
-</main><script>
+</main><script>${REPORT}</script><script>
+  PublikReport.mount({ pages: ["${esc(screen.id)}"], colors: { light: { bg: "#fafafa", surface: "#ededed", text: "#1b1b1b" }, dark: { bg: "#1e1e1e", surface: "#2c2c2c", text: "#ececec", line: "#484848" } } });
   for (const b of document.querySelectorAll("button")) {
     b.addEventListener("click", () => {
       if (window.publikGate) window.publikGate.press(b.dataset.action);

@@ -22,6 +22,7 @@ import { useApp } from "../lib/app";
 import type { IngestInput } from "../lib/ingest";
 import { createNoteFromSources } from "../lib/generation/pipeline";
 import { describeError, type ShownError } from "../lib/publik";
+import BugButton from "../components/BugButton";
 import { ErrorNotice } from "../components/PublikNotice";
 import { Elapsed, LocalSlowNote } from "../components/WaitTime";
 import { exportMarkdown, downloadText } from "../lib/export";
@@ -228,16 +229,19 @@ export default function Dashboard() {
           <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
           <p className="mt-1 text-lg text-ink-faint">Create new notes</p>
         </div>
-        <label className="flex w-72 items-center gap-2 rounded-xl border border-edge bg-card px-3 py-2 text-ink-faint shadow-soft">
-          <Search className="size-4" />
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchHintFor()}
-            className="w-full bg-transparent text-sm outline-none placeholder:text-ink-faint"
-          />
-        </label>
+        <div className="flex items-center gap-2">
+          <label className="flex w-72 items-center gap-2 rounded-xl border border-edge bg-card px-3 py-2 text-ink-faint shadow-soft">
+            <Search className="size-4" />
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={searchHintFor()}
+              className="w-full bg-transparent text-sm outline-none placeholder:text-ink-faint"
+            />
+          </label>
+          <BugButton />
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">

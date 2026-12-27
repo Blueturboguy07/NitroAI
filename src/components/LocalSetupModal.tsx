@@ -46,6 +46,7 @@ export default function LocalSetupModal({
   const [detail, setDetail] = useState<string>("");
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (error) globalThis.PublikReport?.note(error); }, [error]);
   const [attempt, setAttempt] = useState(0);
   const started = useRef(false);
   const provisionedChatModel = useRef<string | undefined>(undefined);

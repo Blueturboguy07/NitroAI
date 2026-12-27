@@ -63,6 +63,7 @@ export default function QuizView({ note }: { note: Note }) {
   const [count, setCount] = useState(10);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (error) globalThis.PublikReport?.note(error); }, [error]);
 
   useEffect(() => {
     let alive = true;

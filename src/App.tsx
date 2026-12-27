@@ -1,16 +1,21 @@
+import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import AppShell from "./components/AppShell";
+import BugButton from "./components/BugButton";
 import PublikBanner from "./components/PublikBanner";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import NoteView from "./pages/NoteView";
 import Onboarding from "./pages/Onboarding";
 import { useApp } from "./lib/app";
+import { visitPage } from "./lib/report";
 
 export default function App() {
   const location = useLocation();
   const { ready, prefs } = useApp();
+
+  useEffect(() => visitPage(location.pathname), [location.pathname]);
 
   if (!ready) {
     return (
@@ -28,6 +33,8 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       {location.pathname !== "/onboarding" && <PublikBanner />}
+      {/* The setup page has no header. */}
+      {location.pathname === "/onboarding" && <BugButton floating />}
       <div className="min-h-0 flex-1">
         <Routes>
           <Route path="/onboarding" element={<Onboarding />} />
