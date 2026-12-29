@@ -129,11 +129,11 @@ textarea,
 }
 .prose-nitro ul {
   list-style: disc;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 .prose-nitro ol {
   list-style: decimal;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 .prose-nitro li {
   margin-top: 0.2rem;
@@ -170,11 +170,11 @@ textarea,
 .prose-nitro td {
   border: 1px solid var(--nitro-edge);
   padding: 0.35rem 0.6rem;
-  text-align: left;
+  text-align: start;
 }
 .prose-nitro blockquote {
-  border-left: 3px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
-  padding-left: 0.9rem;
+  border-inline-start: 3px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+  padding-inline-start: 0.9rem;
   color: var(--nitro-ink-dim);
   font-style: italic;
 }
@@ -186,6 +186,9 @@ textarea,
 }
 .katex {
   font-size: 1.02em;
+  /* A formula in an Arabic or Hebrew note still reads from left to right. */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 /* Chat answers wrap to the panel's width: a long display formula breaks at
    its arrows and = signs (KaTeX keeps it on one line), and a long word or

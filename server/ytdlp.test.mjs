@@ -39,7 +39,7 @@ afterEach(() => {
 
 /* The stand-in yt-dlp: logs its arguments, prints a title, writes a caption
    file next to the -o template. */
-function fakeYtdlp(argLog, marker = "") {
+function fakeYtdlp(argLog, marker = "", language = "NA") {
   return Buffer.from(
     [
       "#!/bin/sh",
@@ -51,7 +51,7 @@ function fakeYtdlp(argLog, marker = "") {
       '  [ "$prev" = "--print" ] && [ "$a" = "title" ] && title=1',
       '  prev="$a"',
       "done",
-      'if [ "$title" = 1 ]; then echo "Pinned Title"; exit 0; fi',
+      'if [ "$title" = 1 ]; then echo "Pinned Title"; echo "LANGUAGE"; exit 0; fi'.replace("LANGUAGE", language),
       `if [ -n "$out" ]; then printf 'WEBVTT\\n\\n00:00.000 --> 00:01.000\\nthe pinned yt-dlp wrote these captions here\\n' > "$(dirname "$out")/v.en.vtt"; fi`,
       "exit 0",
       "",
@@ -215,6 +215,21 @@ describe.skipIf(process.platform === "win32")("yt-dlp: pinned, checked, and run 
       spy.mockRestore();
     }
     expect(fetchCalls).toEqual([pin.url]);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("yt-dlp: captions in the language of the video (report 5e31256e)", () => {
+  it.each([
+    ["fr-FR", "fr,fr-FR,fr-orig"], // not en: that is a machine translation
+    ["en-US", "en.*"],
+    ["NA", "en.*"],
+  ])("%s", async (language, wanted) => {
+    const log = path.join(dir, "args.log");
+    const bytes = fakeYtdlp(log, "", language);
+    const pin = pinFor(bytes);
+    const r = await mod.extractYoutube(URL_, dir, { pin, fetchImpl: serving(bytes, pin) });
+    expect(r.title).toBe("Pinned Title");
+    expect(args(log).find((l) => l.includes("--sub-langs"))).toContain(`--sub-langs ${wanted} `);
   });
 });
 

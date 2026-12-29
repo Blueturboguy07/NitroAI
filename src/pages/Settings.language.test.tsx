@@ -27,7 +27,7 @@ it("the language can be chosen and is stored", async () => {
       </AppProvider>
     </MemoryRouter>,
   );
-  const field = screen.getByRole("combobox", { name: "Language" });
+  const field = screen.getByRole("combobox", { name: "Language of your notes" });
   expect(field).toHaveDisplayValue("Same as the document");
   await userEvent.setup().selectOptions(field, "French (Français)");
   expect(field).toHaveValue("French");

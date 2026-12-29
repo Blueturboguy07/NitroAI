@@ -16,22 +16,32 @@ import {
   generateNoteBody,
   generatePodcastScript,
   generateQuiz,
+  generateTitle,
 } from "./index";
 import { createNoteFromSources } from "./pipeline";
 
+// One sentence: too short for the app to be sure of the language.
 const FRENCH = "La photosynthèse est le processus par lequel les plantes fabriquent leur nourriture.";
+const LONG_FRENCH = `${FRENCH} Les feuilles sont vertes et elles ont besoin de lumière dans la journée.\n\n`.repeat(4);
 
+/* `requests`: all that the model reads (system and messages); `last`: the
+   last message only. */
 function recorder() {
-  const systems: string[] = [];
+  const requests: string[] = [];
+  const last: string[] = [];
+  const record = (opts: Pick<CompletionOptions, "system" | "messages">) => {
+    requests.push([opts.system, ...opts.messages.map((m) => m.content)].join("\n"));
+    last.push(opts.messages.at(-1)!.content);
+  };
   const engine: Engine = {
     mode: "cloud",
     capabilities: () => ({ chat: true, transcription: true, tts: true, embeddings: true }),
     async complete(opts: CompletionOptions) {
-      systems.push(opts.system ?? "");
+      record(opts);
       return "# Titre\n\nTexte.";
     },
     async structured<T>(opts: StructuredOptions<T>) {
-      systems.push(opts.system ?? "");
+      record(opts);
       return {
         topics: ["Lumière"],
         cards: [],
@@ -45,7 +55,7 @@ function recorder() {
     tts: vi.fn(),
     embed: vi.fn(),
   };
-  return { engine, systems };
+  return { engine, requests, last };
 }
 
 const note: Note = {
@@ -60,62 +70,89 @@ const note: Note = {
   lastOpenedAt: 0,
 };
 
-async function everyGenerator(engine: Engine) {
-  await createNoteFromSources({ repo: new Repo(memoryStore()), engine, inputs: [{ kind: "text", text: FRENCH }] });
-  await generateFlashcards(engine, note);
-  await generateQuiz(engine, note);
-  await chatAnswer(engine, note, [], "?");
-  await generatePodcastScript(engine, note);
-  await generateExplainerScript(engine, note);
+async function everyGenerator(engine: Engine, sourceText = FRENCH) {
+  const old = { ...note, sourceText };
+  await createNoteFromSources({ repo: new Repo(memoryStore()), engine, inputs: [{ kind: "text", text: sourceText }] });
+  await generateFlashcards(engine, old);
+  await generateQuiz(engine, old);
+  await chatAnswer(engine, old, [], "?");
+  await generatePodcastScript(engine, old);
+  await generateExplainerScript(engine, old);
 }
 
 beforeEach(() => localStorage.clear());
 
 describe("the language of everything that is generated", () => {
-  it("start value: a French source never gets 'Write in English'; every prompt asks for the document's language", async () => {
-    const { engine, systems } = recorder();
-    await everyGenerator(engine);
+  it("start value: every request names the language of the document, also for an old English note", async () => {
+    const { engine, last } = recorder();
+    await everyGenerator(engine, LONG_FRENCH);
     // note, title, topics, cards, quiz, chat, podcast, explainer
-    expect(systems).toHaveLength(8);
-    for (const s of systems) {
-      expect(s).not.toMatch(/write in English/i);
-      expect(s).toContain("main language of the source material");
+    expect(last).toHaveLength(8);
+    for (const l of last) expect(l).toMatch(/(Write (your whole answer|the title)|answer) in French\./);
+  });
+
+  it("start value, language not clear: every request asks for the document's language, never for English", async () => {
+    const { engine, requests } = recorder();
+    await everyGenerator(engine);
+    expect(requests).toHaveLength(8);
+    for (const r of requests) {
+      expect(r).not.toMatch(/in English(?!, in every language)/i);
+      expect(r).toContain("the main language of");
+      expect(r).toContain(FRENCH); // the study tools of an old English note see the document too
     }
   });
 
-  it("the three note prompts follow the setting on a long document", async () => {
-    const { engine, systems } = recorder();
-    await generateNoteBody(engine, `${FRENCH}\n\n`.repeat(500));
-    expect(systems.length).toBeGreaterThan(2);
-    for (const s of systems) expect(s).toContain("main language of the source material");
+  it("a long document has one language: also in an English section, and when the sections become one", async () => {
+    const { engine, last } = recorder();
+    const english = "The leaf is green and it needs the light of the sun for this process.\n\n".repeat(700);
+    await generateNoteBody(engine, LONG_FRENCH.repeat(300) + english + LONG_FRENCH.repeat(300));
+    expect(last.length).toBeGreaterThan(3);
+    expect(last.some((l) => l.includes("The leaf") && !l.includes("photosynthèse"))).toBe(true);
+    for (const l of last) expect(l).toMatch(/Write your whole answer in French(\.|: translate everything\.)$/);
   });
 
   it("a chosen language is asked for by every generator, also English", async () => {
     for (const language of ["German", "English"]) {
       updateEnginePrefs({ language, languageChosen: true } as never);
-      const { engine, systems } = recorder();
-      await everyGenerator(engine);
-      expect(systems).toHaveLength(8);
-      for (const s of systems) expect(s).toContain(`in ${language}`);
+      const { engine, last } = recorder();
+      await everyGenerator(engine, LONG_FRENCH);
+      expect(last).toHaveLength(8);
+      for (const l of last) expect(l).toMatch(new RegExp(`in ${language}[.:]`));
+      // qwen2.5:3b leaves the language of the material only when it must "translate".
+      expect(last[0]).toContain(`The material above is in French. Write your whole answer in ${language}: translate everything.`);
     }
   });
 
-  it("chat answers in the language of the question first", async () => {
-    const { engine, systems } = recorder();
-    await chatAnswer(engine, note, [], "¿Qué es la fotosíntesis?");
-    expect(systems[0]).toContain("language of the person's question");
-  });
-
-  it("study tools of an old note see a sample of the original document", async () => {
-    const { engine, systems } = recorder();
-    await generateFlashcards(engine, note);
-    for (const s of systems) expect(s).toContain(FRENCH);
+  it("chat answers in the language of the question; a bare name or formula gets the document's", async () => {
+    const french = { ...note, sourceText: LONG_FRENCH };
+    const { engine, requests, last } = recorder();
+    await chatAnswer(engine, french, [], "¿Qué es la fotosíntesis?");
+    await chatAnswer(engine, french, [], "ATP");
+    await chatAnswer(engine, french, [{ id: "m1", noteId: "n1", role: "user", content: "What is it?", at: 0 }], "ATP");
+    await chatAnswer(engine, french, [], "什么是光合作用");
+    expect(requests[0]).toContain("language of the person's question");
+    expect(requests[0]).toContain("or else French.");
+    expect(last[0]).toBe("¿Qué es la fotosíntesis?");
+    expect(last[1]).toMatch(/^ATP\n\n\(.*answer in French\.\)$/);
+    expect(last.slice(2)).toEqual(["ATP", "什么是光合作用"]);
   });
 
   it("the quiz keeps True and False in English, in that order, in every language", async () => {
-    const { engine, systems } = recorder();
+    const { engine, requests } = recorder();
     await generateQuiz(engine, note);
-    expect(systems[0]).toContain('["True","False"], in this order and in English');
+    expect(requests[0]).toContain('["True","False"], in this order and in English');
+  });
+
+  it("a short title stays whole: French writes a space before ':'", async () => {
+    const { engine } = recorder();
+    const title = "La photosynthèse : de la lumière à la matière";
+    expect(await generateTitle({ ...engine, complete: async () => title }, FRENCH)).toBe(title);
+  });
+
+  it("a small model that leaves the topics out still makes cards", async () => {
+    const { engine } = recorder();
+    const noTopics = { ...engine, structured: async () => ({ cards: [{ topic: "T", front: "Q", back: "R" }] }) } as unknown as Engine;
+    expect(await generateFlashcards(noTopics, note)).toHaveLength(1);
   });
 });
 

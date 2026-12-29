@@ -312,6 +312,7 @@ export default function PodcastPanel({ note }: { note: Note }) {
                       {line.speaker === "host" ? "H" : "G"}
                     </div>
                     <div
+                      dir="auto"
                       className={`selectable max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-soft ${
                         line.speaker === "host"
                           ? "bg-accent-softer text-ink"

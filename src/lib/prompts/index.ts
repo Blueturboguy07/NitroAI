@@ -3,7 +3,7 @@
    free-form tasks (notes, chat, title) stream markdown/text. No source citations
    are emitted in generated content by design. */
 
-import { languageRule } from "../language";
+import { SAME_LANGUAGE, languageRule } from "../language";
 
 export const PROMPTS_VERSION = 2;
 
@@ -24,7 +24,7 @@ export function noteSystem(language: string): string {
     "- Render math with KaTeX: inline `$x^2$`, display `$$...$$`. Preserve all",
     "  formulas, symbols, and code exactly.",
     "- Genuinely synthesize and explain — do NOT merely reorder the source.",
-    "- End with a `## Key Takeaways` list.",
+    "- End with a `##` section that lists the key takeaways.",
     "- Produce the COMPLETE notes. Never truncate or add a paywall.",
     `- ${languageRule(language)}`,
     "Output ONLY the raw Markdown notes — no preamble, and do NOT wrap the whole",
@@ -58,8 +58,8 @@ export function noteReduceSystem(language: string): string {
     "You are given study notes assembled from consecutive sections of one",
     "document. Merge them into a single coherent set of notes: open with a short",
     "overview paragraph, keep ALL substantive content, remove duplicated headings",
-    "or repeated points, keep a logical order, and close with a `## Key Takeaways`",
-    `list. Do not truncate. ${languageRule(language)}\nOutput only the Markdown.`,
+    "or repeated points, keep a logical order, and close with a `##` section that lists",
+    `the key takeaways. Do not truncate. ${languageRule(language)}\nOutput only the Markdown.`,
   ].join("\n");
 }
 
@@ -76,11 +76,11 @@ export function titleUser(text: string): string {
 
 /* ---- Flashcards (two-phase) --------------------------------------------- */
 
-export function topicsSystem(language: string, sample?: string): string {
+export function topicsSystem(language: string): string {
   return (
     "You identify the main study topics in source material. Return 4–8 concise " +
     "topic labels (2–4 words each) that together cover the material.\n" +
-    languageRule(language, sample)
+    languageRule(language)
   );
 }
 
@@ -93,7 +93,7 @@ export const topicsSchema = {
   },
 } as const;
 
-export function flashcardsSystem(topics: string[], language: string, sample?: string): string {
+export function flashcardsSystem(topics: string[], language: string): string {
   return [
     "You create study flashcards from source material.",
     "Rules: one atomic concept per card; the front is a question or term, the",
@@ -101,7 +101,7 @@ export function flashcardsSystem(topics: string[], language: string, sample?: st
     "recognition. Tag each card with the single most relevant topic from this",
     `list: ${topics.join(", ")}.`,
     "Create thorough coverage — aim for 2–4 cards per topic.",
-    languageRule(language, sample),
+    languageRule(language),
   ].join("\n");
 }
 
@@ -133,7 +133,6 @@ export function quizSystem(opts: {
   difficulty: string;
   types: string[];
   language: string;
-  sample?: string;
 }): string {
   return [
     `Create a ${opts.count}-question quiz from the source material at`,
@@ -149,7 +148,7 @@ export function quizSystem(opts: {
     "The correct answer must be among the options, and the explanation must agree",
     "with correctIndex. Never put the answer in the question text. Never repeat a",
     "question. Write formulas in normal written form (CO2, H2O, NAD+).",
-    languageRule(opts.language, opts.sample),
+    languageRule(opts.language),
     // The app compares these values: a translation would break the quiz.
     'Keep JSON field names and the values of type and difficulty as written. For true_false,',
     'options are ["True","False"], in this order and in English, in every language.',
@@ -198,7 +197,7 @@ export function chatSystem(
   noteTitle: string,
   sourceText: string,
   language: string,
-  sample?: string,
+  sample = "",
 ): string {
   return [
     `You are a study assistant helping with the document "${noteTitle}".`,
@@ -208,9 +207,13 @@ export function chatSystem(
     "never plain parentheses like ( F ). If the answer is not in the material, say",
     "so plainly rather than guessing. Do not add source citations.",
     "Answer in the language of the person's question (judge by their own words, not by",
-    "attached documents). Only when the question has no clear language (one word, a",
-    "formula, a symbol), follow this rule:",
-    languageRule(language, sample),
+    "attached documents), also when the source material is in another language. Only when",
+    "the question has no clear language (one word, a formula, a symbol), use the language",
+    `of their earlier questions, or else ${
+      language === SAME_LANGUAGE
+        ? `the main language of this text (it shows only the language):\n"""\n${sample}\n"""`
+        : `${language}.`
+    }`,
     "",
     "--- SOURCE MATERIAL ---",
     sourceText.slice(0, 100_000),
@@ -226,7 +229,7 @@ const PODCAST_TARGET: Record<string, number> = {
   long: 40,
 };
 
-export function podcastSystem(length: "short" | "medium" | "long", language: string, sample?: string): string {
+export function podcastSystem(length: "short" | "medium" | "long", language: string): string {
   const lines = PODCAST_TARGET[length];
   return [
     "Write a two-host audio dialogue that teaches the source material, like a",
@@ -238,7 +241,7 @@ export function podcastSystem(length: "short" | "medium" | "long", language: str
     "words, and phonetically respell hard/foreign/technical terms so a TTS voice",
     "pronounces them correctly (e.g. 'DLENA' -> 'duh-LAY-nuh'). The `text` field",
     "keeps the original readable version.",
-    languageRule(language, sample),
+    languageRule(language),
     "`text` and `spoken` are both in that language and its script: write `spoken` as a",
     "speaker of that language reads it. Keep the speaker values host and guest as written.",
   ].join("\n");
@@ -267,7 +270,7 @@ export const podcastSchema = {
 
 /* ---- Explainer video ----------------------------------------------------- */
 
-export function explainerSystem(language: string, sample?: string): string {
+export function explainerSystem(language: string): string {
   return [
     "Turn the source material into a short explainer video: a deck of 5 to 8",
     "slides, each with a voice-over. Teach the key ideas in order, accurately,",
@@ -284,7 +287,7 @@ export function explainerSystem(language: string, sample?: string): string {
     "spell out symbols, formulas, numbers and abbreviations in words, e.g.",
     "\"C O two\", \"thirty to thirty-two A T P\".",
     "The narration explains the bullets; it does not read them out.",
-    languageRule(language, sample),
+    languageRule(language),
     "This holds for the titles, the bullets and the narration.",
   ].join("\n");
 }

@@ -13,6 +13,11 @@ import type { QuizQuestion, QuizType } from "../types";
 const TYPES: QuizType[] = ["mcq", "true_false", "fill_blank"];
 const DIFFICULTIES: QuizQuestion["difficulty"][] = ["basic", "intermediate", "exam"];
 
+/* "False" in the languages of lib/language.ts. A model that translates the two
+   options can also turn them round, and then the key would be wrong. */
+const FALSE_WORD =
+  /^(false|falso|faux|falsch|onwaar|niet waar|fałsz|fals|yanlış|ложь|неверно|хибно|неправда|خطأ|خاطئ|غلط|לא נכון|गलत|असत्य|মিথ্যা|ভুল|salah|sai|ผิด|เท็จ|错误?|錯誤?|假|偽|誤り|間違い|거짓)$/i;
+
 const text = (v: unknown): string | null =>
   typeof v === "string" ? v.trim() || null : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
 
@@ -56,7 +61,7 @@ export function normalizeQuestion(raw: unknown): Omit<QuizQuestion, "id" | "note
       i = a === "true" ? 0 : a === "false" ? 1 : null;
     }
     if (i !== 0 && i !== 1) return null;
-    if (options.length === 2 && /^false$/i.test(options[0]) && /^true$/i.test(options[1])) i = i === 0 ? 1 : 0;
+    if (options.length === 2 && FALSE_WORD.test(options[0])) i = i === 0 ? 1 : 0;
     out = { options: ["True", "False"], correctIndex: i };
   } else if (type === "fill_blank") {
     // One answer, stored as options[0] (the rule in types.ts).
@@ -132,10 +137,13 @@ function plain(s: string): string {
     .normalize("NFKD")
     .replace(/[₀-₉]/g, (d) => String(d.charCodeAt(0) - 0x2080)) // ₂ -> 2
     .toLowerCase()
+    .replace(/^l['’]/, "")
     .replace(/[“”"'`.,;:!?()[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^(the|a|an) /, "");
+    // The article, also of the other languages ("la chlorophylle" = "chlorophylle").
+    // Not "o" and "i": "O antigen" and "I band" are names.
+    .replace(/^(the|an?|les?|la|une?|des|du|el|los|las|una|uno|il|lo|gli|os|as|uma?|der|die|das|den|dem|ein|eine|de|het|een) (?=\p{L})/u, "");
 }
 
 function forms(answer: string): Set<string> {
@@ -153,7 +161,7 @@ function forms(answer: string): Set<string> {
 }
 
 /* True when a typed answer means the expected one: no case, no punctuation,
-   no leading "the/a/an", a formula or its name, any part of "x (y)". */
+   no leading article, a formula or its name, any part of "x (y)". */
 export function fillBlankMatches(typed: string, expected: string): boolean {
   const t = plain(typed);
   if (!t) return false;

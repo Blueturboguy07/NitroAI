@@ -2,7 +2,7 @@
    (pure: the text measure is a stand-in), and the call that sends the slides
    and the voice to the local server. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SLIDE, layoutSlide, wrapLines, type Measure } from "./slides";
+import { SLIDE, drawSlide, layoutSlide, wrapLines, type Measure } from "./slides";
 import { buildExplainerVideo, forgetVoiceClips, hasVoiceClips, NO_VIDEO_SERVER_MESSAGE } from "./video";
 import type { Engine } from "../engine/types";
 
@@ -21,6 +21,23 @@ describe("wrapLines", () => {
   });
   it("a word that is too wide gets its own line and is not dropped", () => {
     expect(wrapLines("a pneumonoultramicroscopic word", 100, m)).toEqual(["a", "pneumonoultramicroscopic", "word"]);
+  });
+});
+
+describe("drawSlide", () => {
+  it("an Arabic slide starts at the right side, an English slide at the left (report 5e31256e)", () => {
+    const titleOf = (title: string) => {
+      const drawn: { text: string; x: number; direction: string }[] = [];
+      const ctx = {
+        direction: "", fillRect() {}, beginPath() {}, arc() {}, fill() {},
+        measureText: (t: string) => ({ width: t.length * 10 }),
+        fillText(text: string, x: number) { drawn.push({ text, x, direction: this.direction }); },
+      };
+      drawSlide(ctx as unknown as CanvasRenderingContext2D, { title, bullets: [], narration: "" }, 0, 3);
+      return drawn[0];
+    };
+    expect(titleOf("Light")).toMatchObject({ x: SLIDE.margin, direction: "ltr" });
+    expect(titleOf("الضوء")).toMatchObject({ x: SLIDE.width - SLIDE.margin, direction: "rtl" });
   });
 });
 

@@ -44,6 +44,13 @@ describe("normalizeQuiz", () => {
     expect(normalizeQuestion({ ...base, type: "true_false", question: "Q?", options: ["False", "True"], correctIndex: 1 })).toMatchObject({ correctIndex: 0 });
   });
 
+  it("true_false with translated options: also when the model turns them round (report 5e31256e)", () => {
+    const tf = (options: string[], correctIndex: number) => normalizeQuestion({ ...base, type: "true_false", question: "Q?", options, correctIndex });
+    expect(tf(["Vrai", "Faux"], 0)).toMatchObject({ options: ["True", "False"], correctIndex: 0 });
+    expect(tf(["Faux", "Vrai"], 0)).toMatchObject({ options: ["True", "False"], correctIndex: 1 });
+    expect(tf(["Falso", "Verdadero"], 1)).toMatchObject({ options: ["True", "False"], correctIndex: 0 });
+  });
+
   it("an answer given as text instead of an index", () => {
     expect(normalizeQuestion({ ...base, type: "mcq", question: "What rises?", options: ["Air", "Wax"], answer: "air" })).toMatchObject({ correctIndex: 0 });
   });
@@ -54,6 +61,14 @@ describe("normalizeQuiz", () => {
 });
 
 describe("fillBlankMatches (problem 22)", () => {
+  it("an article of another language is not a mistake; a name is not an article", () => {
+    expect(fillBlankMatches("chlorophylle", "la chlorophylle")).toBe(true);
+    expect(fillBlankMatches("l’oxygène", "oxygène")).toBe(true);
+    expect(fillBlankMatches("Die Zelle", "Zelle")).toBe(true);
+    expect(fillBlankMatches("I band", "A band")).toBe(false);
+    expect(fillBlankMatches("el", "la")).toBe(false);
+  });
+
   it.each([
     ["oxygen", "O2"],
     ["O2", "oxygen"],

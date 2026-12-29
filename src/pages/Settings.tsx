@@ -309,7 +309,7 @@ export default function Settings() {
 
             <div className="mt-5 w-full space-y-3">
               <label className="block rounded-xl border border-edge bg-panel px-4 py-3">
-                <span className="text-xs font-semibold text-ink-faint">Language</span>
+                <span className="block text-xs font-semibold text-ink-faint">Language of your notes</span>
                 <select
                   value={prefs.language}
                   onChange={(e) => savePrefs({ ...prefs, language: e.target.value, languageChosen: true })}

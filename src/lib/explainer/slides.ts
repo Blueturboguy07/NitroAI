@@ -7,6 +7,7 @@
    slideToPng() need a real canvas. */
 
 import type { ExplainerSlide } from "../types";
+import { textDirection } from "../language";
 
 export const SLIDE = { width: 1280, height: 720, margin: 96 } as const;
 const FONT = '"Quicksand Variable", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -94,25 +95,30 @@ export function drawSlide(ctx: CanvasRenderingContext2D, slide: ExplainerSlide, 
     return ctx.measureText(text).width;
   };
   const layout = layoutSlide(slide, measure);
+  // Arabic, Hebrew and Urdu: the same slide, from the right side.
+  const rtl = textDirection([slide.title, ...slide.bullets].join(" ")) === "rtl";
+  const x = (left: number) => (rtl ? SLIDE.width - left : left);
+  ctx.direction = rtl ? "rtl" : "ltr";
+  ctx.textAlign = "start";
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, SLIDE.width, SLIDE.height);
   ctx.fillStyle = COLORS.accent;
-  ctx.fillRect(SLIDE.margin, 72, 72, 8);
+  ctx.fillRect(rtl ? x(SLIDE.margin) - 72 : SLIDE.margin, 72, 72, 8);
 
   ctx.textBaseline = "top";
   ctx.fillStyle = COLORS.ink;
   ctx.font = font(layout.title.px, true);
-  layout.title.lines.forEach((line, i) => ctx.fillText(line, SLIDE.margin, layout.title.y + i * layout.title.lineHeight));
+  layout.title.lines.forEach((line, i) => ctx.fillText(line, x(SLIDE.margin), layout.title.y + i * layout.title.lineHeight));
 
   for (const bullet of layout.bullets) {
     ctx.fillStyle = COLORS.accent;
     ctx.beginPath();
-    ctx.arc(SLIDE.margin + 10, bullet.y + layout.bulletPx * 0.55, Math.max(4, layout.bulletPx * 0.16), 0, Math.PI * 2);
+    ctx.arc(x(SLIDE.margin + 10), bullet.y + layout.bulletPx * 0.55, Math.max(4, layout.bulletPx * 0.16), 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = COLORS.dim;
     ctx.font = font(layout.bulletPx, false);
-    bullet.lines.forEach((line, i) => ctx.fillText(line, layout.textX, bullet.y + i * layout.bulletLineHeight));
+    bullet.lines.forEach((line, i) => ctx.fillText(line, x(layout.textX), bullet.y + i * layout.bulletLineHeight));
   }
 
   // The footer: a progress line and "3 / 7".
@@ -124,6 +130,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, slide: ExplainerSlide, 
   ctx.fillRect(SLIDE.margin, barY, Math.round((barW * (index + 1)) / total), 6);
   ctx.fillStyle = COLORS.dim;
   ctx.font = font(22, false);
+  ctx.direction = "ltr";
   ctx.textAlign = "right";
   ctx.fillText(`${index + 1} / ${total}`, SLIDE.width - SLIDE.margin, barY - 10);
   ctx.textAlign = "left";
