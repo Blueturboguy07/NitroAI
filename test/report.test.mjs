@@ -18,6 +18,7 @@ describe("Report a Bug", () => {
     }
     assert.match(read("electron/publik-gate.mjs"), /PublikReport\.mount\(/);
     assert.match(read("src/lib/report.ts"), /PublikReport\.mount\(/);
+    assert.match(read("src/lib/report.ts"), /PublikReport\.step\(/);
     assert.match(read("electron/main.mjs"), /report\.setupReport\(\{ slug: APP_SLUG/);
   });
 

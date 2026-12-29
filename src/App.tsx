@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import AppShell from "./components/AppShell";
@@ -9,13 +9,18 @@ import Settings from "./pages/Settings";
 import NoteView from "./pages/NoteView";
 import Onboarding from "./pages/Onboarding";
 import { useApp } from "./lib/app";
-import { visitPage } from "./lib/report";
+import { showFeedbackStep, visitPage } from "./lib/report";
 
 export default function App() {
   const location = useLocation();
   const { ready, prefs } = useApp();
 
   useEffect(() => visitPage(location.pathname), [location.pathname]);
+
+  /* "Found a bug? Have an idea?": one time, on a quiet Dashboard or Settings after the setup. */
+  const path = useRef(location.pathname);
+  path.current = location.pathname;
+  useEffect(() => showFeedbackStep(() => path.current), []);
 
   if (!ready) {
     return (
