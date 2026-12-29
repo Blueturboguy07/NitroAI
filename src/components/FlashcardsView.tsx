@@ -260,6 +260,7 @@ export default function FlashcardsView({ note }: { note: Note }) {
                   {/* Cards are written in Markdown ("**oceans**"): show it
                       as bold, not as asterisks. Sanitized (DOMPurify). */}
                   <p
+                    dir="auto"
                     className="font-display text-xl font-semibold text-ink"
                     dangerouslySetInnerHTML={{ __html: renderRichInline(flipped ? current.back : current.front) }}
                   />

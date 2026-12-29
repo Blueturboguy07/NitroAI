@@ -116,3 +116,10 @@ describe("29: Export PDF in the desktop app saves a file, with no Print box", ()
     expect(result).toEqual({ ok: true, printed: true });
   });
 });
+
+it("Word and PDF: an Arabic note reads from right to left (report 5e31256e)", () => {
+  const arabic = note([{ id: "p", type: "paragraph", text: "التمثيل الضوئي ينتج ATP في الخلية" }]);
+  expect(exportDocxHtml(arabic)).toContain('<body dir="rtl">');
+  expect(exportPdfHtml(arabic)).toContain('<body dir="rtl">');
+  expect(exportPdfHtml(note(stages))).toContain('<body dir="ltr">');
+});

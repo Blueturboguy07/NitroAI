@@ -217,7 +217,7 @@ describe("notes on a reasoning model (publik-balanced spends its cap thinking)",
 describe("the other call paths on a reasoning model", () => {
   it("the title gets room to think: a model that thinks 30 tokens still names the note", async () => {
     const sent = reasoningGateway({
-      "publik-fast": (b) => (b.messages[0].content === titleSystem ? { reasoning: 30, content: "Carbon Fixation and the Calvin Cycle" } : { reasoning: 0, content: "" }),
+      "publik-fast": (b) => (b.messages[0].content?.startsWith(titleSystem) ? { reasoning: 30, content: "Carbon Fixation and the Calvin Cycle" } : { reasoning: 0, content: "" }),
     });
     expect(await generateTitle(publikEngine(), "The Calvin cycle fixes carbon.")).toBe("Carbon Fixation and the Calvin Cycle");
     expect(sent[0].max_tokens).toBeGreaterThanOrEqual(1000);

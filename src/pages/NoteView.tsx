@@ -212,6 +212,7 @@ function EditorView({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-between px-6 py-4">
           <input
+            dir="auto"
             value={title}
             onChange={(e) => {
               const val = e.target.value;

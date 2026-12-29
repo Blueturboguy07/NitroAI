@@ -12,6 +12,7 @@ import { ingest, type IngestInput } from "../ingest";
 import { cutTitle } from "../ingest/text";
 import { discardLecture } from "../ingest/lecture";
 import { generateNoteBody, generateTitle } from "./index";
+import { getEnginePrefs } from "../prefs";
 
 export type ProgressCb = (job: Job) => void;
 
@@ -44,7 +45,7 @@ export async function createNoteFromSources(opts: CreateNoteOptions): Promise<st
 }
 
 async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<string> {
-  const { repo, engine, inputs, language = "English", onProgress } = opts;
+  const { repo, engine, inputs, language = getEnginePrefs().language, onProgress } = opts;
 
   const job: Job = {
     id: uuid(),
@@ -161,7 +162,7 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
   let title = "Untitled Document";
   if (!isBlank) {
     try {
-      title = await generateTitle(engine, combined);
+      title = await generateTitle(engine, combined, language);
     } catch {
       /* The title call failed or was cut: name the note after its source
          (the file name), else its first heading. Never "Untitled Document"

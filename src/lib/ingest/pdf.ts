@@ -5,6 +5,12 @@ function fileName(file: File | Blob): string | undefined {
   return typeof File !== "undefined" && file instanceof File ? file.name : undefined;
 }
 
+/* A scan: the pages are pictures. The app has no OCR, so say what to do. */
+class NoTextError extends Error {
+  constructor(what: string) {
+    super(`${what} holds pictures of its pages and no text, so NitroAI cannot read it. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text instead.`);
+  }
+}
 
 /* Extract text from every page of a PDF via pdfjs-dist. Browser-only — the
    library relies on DOM globals (DOMMatrix, etc.) that don't exist under
@@ -42,12 +48,14 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
 
     const text = pages.join("\n\n").trim();
     const name = fileName(file);
+    if (!text) throw new NoTextError(name ? `"${name}"` : "That PDF");
     return {
       text,
       title: name ? titleFromFilename(name) : undefined,
       meta: { filename: name, pages: pages.length },
     };
   } catch (err) {
+    if (err instanceof NoTextError) throw err;
     // The library's own words ("Invalid PDF structure") never reach the user.
     console.warn("NitroAI: PDF reader failed", err);
     const what = fileName(file) ? `"${fileName(file)}"` : "that PDF";

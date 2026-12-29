@@ -276,9 +276,9 @@ describe("/api/lecture/video, /audio, /delete: the id is 32 hex characters, noth
 
 /* ---- Part 2: the whole job, with ffmpeg ---------------------------------- */
 
-/* The stand-in yt-dlp. `--print title`: a title and a length. With
+/* The stand-in yt-dlp. `--print title`: a title, a language and a length. With
    --skip-download: the captions (when `vtt` is given). Else: the video. */
-function fakeYtdlp({ video, argLog, vtt = "", slow = false }) {
+function fakeYtdlp({ video, argLog, vtt = "", slow = false, language = "NA" }) {
   return Buffer.from(
     [
       "#!/bin/sh",
@@ -290,7 +290,7 @@ function fakeYtdlp({ video, argLog, vtt = "", slow = false }) {
       '  [ "$a" = "--skip-download" ] && skip=1',
       '  prev="$a"',
       "done",
-      'if [ "$title" = 1 ]; then echo "Fake Lecture"; echo "14"; exit 0; fi',
+      'if [ "$title" = 1 ]; then echo "Fake Lecture"; echo "LANGUAGE"; echo "14"; exit 0; fi'.replace("LANGUAGE", language),
       'dir="$(dirname "$out")"',
       `if [ "$skip" = 1 ]; then ${vtt ? `printf '%b' '${vtt.replace(/\n/g, "\\n")}' > "$dir/video.en.vtt"; ` : ""}exit 0; fi`,
       'echo "nitro-progress  50.0%"',
@@ -397,9 +397,11 @@ describe.skipIf(!ffmpeg || process.platform === "win32")("the whole job with ffm
 
   it("captions: the phrase and the caption gap give the cut, and the captions come back as the transcript", async () => {
     const argLog = path.join(root, "args.log");
-    const base = await start({ ffmpeg, ytdlp: ytdlpOpts(fakeYtdlp({ video, argLog, vtt: CAPTIONS })) });
+    const base = await start({ ffmpeg, ytdlp: ytdlpOpts(fakeYtdlp({ video, argLog, vtt: CAPTIONS, language: "fr" })) });
     const ev = await events(await post(base, "/api/lecture/trim", { url: LINK, minGapSeconds: 5, padSeconds: 1 }));
     const done = ev[ev.length - 1];
+    // The captions of a French video in French, not YouTube's English translation (report 5e31256e).
+    expect(fs.readFileSync(argLog, "utf8")).toContain("--sub-langs fr,fr,fr-orig ");
     expect(done, JSON.stringify(ev)).toMatchObject({
       phase: "done",
       transcript: "so take a few minutes on this one welcome back let us look at the answer",

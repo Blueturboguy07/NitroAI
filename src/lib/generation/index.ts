@@ -18,6 +18,8 @@ import { uuid, now } from "../ids";
 import { markdownToBlocks, plainText, stripFence } from "../markdown";
 import { newCardState } from "../study/fsrs";
 import { capTokens, chunkByTokens, estimateTokens } from "./chunk";
+import { SAME_LANGUAGE, detectLanguage, languageReminder } from "../language";
+import { getEnginePrefs } from "../prefs";
 import {
   chatSystem,
   explainerSchema,
@@ -332,6 +334,35 @@ export function contentFor(note: Note): string {
   return note.sourceText?.trim() ? note.sourceText : plainText(note.blocks);
 }
 
+/* The language setting, read when a generator starts. */
+const chosenLanguage = (): string => getEnginePrefs().language;
+
+/* "Same as the document" becomes the document's own language when the app
+   knows it. */
+function languageOf(setting: string, original: string): string {
+  return setting === SAME_LANGUAGE ? detectLanguage(original) ?? setting : setting;
+}
+
+/* Three pieces of the original document (a cover page, a quote or a code
+   listing can be in another language). */
+function sampleOf(original: string): string {
+  const text = original.trim();
+  if (text.length <= 600) return text;
+  return [0.25, 0.5, 0.75].map((at) => text.slice(text.length * at - 100, text.length * at + 100)).join(" … ");
+}
+
+/* What a study tool sends: the notes, then the language. An older note is in
+   English whatever the document was, so the language is the document's. */
+function studyRequest(note: Note, setting: string): { language: string; content: string } {
+  const original = contentFor(note);
+  const notes = studyContent(note);
+  const language = languageOf(setting, original);
+  return {
+    language,
+    content: `${notes}\n\n---\n${languageReminder(language, notes, sampleOf(original))}\nKeep the JSON field names as they are in the schema.`,
+  };
+}
+
 /* The model's title line without markdown or a "Title:" label: "# Partial
    notes" → "Partial notes", "**Calvin Cycle**" → "Calvin Cycle". "" when
    nothing is left (generateTitle then fails and the pipeline uses the file
@@ -344,8 +375,9 @@ function cleanTitle(raw: string): string {
     .replace(/^title\s*:\s*/i, "")
     .replace(/["\u201c\u201d]/g, "")
     .trim();
-  const words = line.split(/\s+/).slice(0, 8).join(" ");
-  return words.replace(/[.,:;]+$/, "").trim();
+  // A short line stays whole: Vietnamese writes a space after each syllable, French one before ":".
+  const words = line.length <= 60 ? line : line.split(/\s+/).slice(0, 8).join(" ");
+  return words.replace(/[\s.,:;]+$/, "").trim();
 }
 
 /* ---- Notes -------------------------------------------------------------- */
@@ -353,10 +385,14 @@ function cleanTitle(raw: string): string {
 export async function generateNoteBody(
   engine: Engine,
   sourceText: string,
-  language = "English",
+  setting = chosenLanguage(),
   onToken?: TokenHandler,
 ): Promise<Block[]> {
   const chunks = chunkByTokens(sourceText, NOTE_CHUNK_TOKENS, 150);
+  // Of the whole document: one section can be in another language.
+  const language = languageOf(setting, sourceText);
+  const sample = chunks.length > 1 ? sampleOf(sourceText) : "";
+  const withReminder = (material: string) => `${material}\n\n---\n${languageReminder(language, material, sample)}`;
 
   // Small document: one streaming pass.
   if (chunks.length <= 1) {
@@ -364,7 +400,7 @@ export async function generateNoteBody(
       engine,
       {
         system: noteSystem(language),
-        messages: [{ role: "user", content: noteUser(sourceText) }],
+        messages: [{ role: "user", content: withReminder(noteUser(sourceText)) }],
         tier: "strong",
         temperature: 0.4,
         maxTokens: NOTE_MAX_TOKENS,
@@ -390,7 +426,7 @@ export async function generateNoteBody(
   for (let i = 0; i < chunks.length; i++) {
     const fitted = await completeToFit(engine, {
       system: noteSectionSystem(language, i + 1, chunks.length),
-      messages: [{ role: "user", content: noteUser(chunks[i]) }],
+      messages: [{ role: "user", content: withReminder(noteUser(chunks[i])) }],
       tier: "strong",
       temperature: 0.4,
       maxTokens: SECTION_MAX_TOKENS,
@@ -425,7 +461,7 @@ export async function generateNoteBody(
       // on the other tier, like every call (completeToFit).
       const merged = await completeToFit(engine, {
         system: noteReduceSystem(language),
-        messages: [{ role: "user", content: combined }],
+        messages: [{ role: "user", content: withReminder(combined) }],
         tier: "strong",
         temperature: 0.3,
         maxTokens: NOTE_MAX_TOKENS,
@@ -446,12 +482,14 @@ export async function generateNoteBody(
 export async function generateTitle(
   engine: Engine,
   text: string,
+  setting = chosenLanguage(),
 ): Promise<string> {
+  const reminder = languageReminder(languageOf(setting, text)).replace("your whole answer", "the title");
   // 30 tokens used to be the cap: a fast-tier model that thought for 30
   // tokens returned no title (3 of 5 capped title calls in prod).
   const { text: title, cut } = await completeToFit(engine, {
     system: titleSystem,
-    messages: [{ role: "user", content: titleUser(text) }],
+    messages: [{ role: "user", content: `${titleUser(text)}\n\n---\n${reminder}` }],
     tier: "fast",
     temperature: 0.3,
     maxTokens: TITLE_MAX_TOKENS,
@@ -470,12 +508,13 @@ export async function generateTitle(
 export async function generateFlashcards(
   engine: Engine,
   note: Note,
+  setting = chosenLanguage(),
 ): Promise<Flashcard[]> {
-  const content = studyContent(note);
+  const { language, content } = studyRequest(note, setting);
   const { topics } = await structuredToFit<{ topics: string[] }>(
     engine,
     {
-      system: topicsSystem,
+      system: topicsSystem(language),
       messages: [{ role: "user", content }],
       schema: topicsSchema as unknown as Record<string, unknown>,
       schemaName: "topics",
@@ -490,7 +529,7 @@ export async function generateFlashcards(
   }>(
     engine,
     {
-      system: flashcardsSystem(topics.length ? topics : ["General"]),
+      system: flashcardsSystem(topics?.length ? topics : ["General"], language),
       messages: [{ role: "user", content }],
       schema: flashcardsSchema as unknown as Record<string, unknown>,
       schemaName: "flashcards",
@@ -516,6 +555,7 @@ export interface QuizOptions {
   count?: number;
   difficulty?: "basic" | "intermediate" | "exam";
   types?: QuizType[];
+  language?: string;
 }
 
 export async function generateQuiz(
@@ -526,7 +566,7 @@ export async function generateQuiz(
   const count = opts.count ?? 8;
   const difficulty = opts.difficulty ?? "intermediate";
   const types = opts.types ?? ["mcq", "true_false", "fill_blank"];
-  const content = studyContent(note);
+  const { language, content } = studyRequest(note, opts.language ?? chosenLanguage());
   /* Blind test r2, problem 7: a small local model can return questions the
      screen cannot show (a true_false with no options crashed the Quiz tab).
      Every question is checked and made whole here; what cannot be fixed is
@@ -535,7 +575,7 @@ export async function generateQuiz(
     const { questions } = await structuredToFit<{ questions: unknown }>(
       engine,
       {
-        system: quizSystem({ count, difficulty, types }),
+        system: quizSystem({ count, difficulty, types, language }),
         messages: [{ role: "user", content }],
         schema: quizSchema as unknown as Record<string, unknown>,
         schemaName: "quiz",
@@ -565,15 +605,23 @@ export async function chatAnswer(
   question: string,
   onToken?: TokenHandler,
   onRestart?: () => void,
+  setting = chosenLanguage(),
 ): Promise<string> {
+  const original = contentFor(note);
+  const language = languageOf(setting, original);
+  /* "ATP", "1830", "C4 ?": the question has no language of its own, and a
+     small model then answers in English. */
+  const bare = !history.length && language !== SAME_LANGUAGE &&
+    !/[^\P{L}\p{Script=Latin}]/u.test(question) && (question.match(/\p{L}{2,}/gu) ?? []).length < 2;
+  const hint = bare ? `\n\n(A name, number or formula has no language: then answer in ${language}.)` : "";
   const messages: ChatMessage[] = [
     ...history.map((h) => ({ role: h.role, content: h.content })),
-    { role: "user" as const, content: question },
+    { role: "user" as const, content: question + hint },
   ];
   const { text, cut, retried } = await completeToFit(
     engine,
     {
-      system: chatSystem(note.title, studyContent(note)),
+      system: chatSystem(note.title, studyContent(note), language, sampleOf(original)),
       messages,
       tier: "strong",
       temperature: 0.3,
@@ -606,14 +654,15 @@ export async function generatePodcastScript(
   engine: Engine,
   note: Note,
   length: "short" | "medium" | "long" = "short",
+  setting = chosenLanguage(),
 ): Promise<Podcast> {
-  const content = studyContent(note);
+  const { language, content } = studyRequest(note, setting);
   const { lines } = await structuredToFit<{
     lines: { speaker: "host" | "guest"; text: string; spoken: string }[];
   }>(
     engine,
     {
-      system: podcastSystem(length),
+      system: podcastSystem(length, language),
       messages: [{ role: "user", content }],
       schema: podcastSchema as unknown as Record<string, unknown>,
       schemaName: "podcast",
@@ -686,12 +735,17 @@ export function tidyExplainerSlides(raw: unknown): ExplainerSlide[] {
 
 /* The script of a short explainer video, from the note: one call on the
    FAST tier. */
-export async function generateExplainerScript(engine: Engine, note: Note): Promise<ExplainerSlide[]> {
+export async function generateExplainerScript(
+  engine: Engine,
+  note: Note,
+  setting = chosenLanguage(),
+): Promise<ExplainerSlide[]> {
+  const { language, content } = studyRequest(note, setting);
   const { slides } = await structuredToFit<{ slides: ExplainerSlide[] }>(
     engine,
     {
-      system: explainerSystem(),
-      messages: [{ role: "user", content: studyContent(note) }],
+      system: explainerSystem(language),
+      messages: [{ role: "user", content }],
       schema: explainerSchema as unknown as Record<string, unknown>,
       schemaName: "explainer",
       tier: "fast",

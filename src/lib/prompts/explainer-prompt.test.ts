@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { explainerSchema, explainerSystem } from "./index";
 
 describe("53: the explainer script prompt", () => {
-  const prompt = explainerSystem();
+  const prompt = explainerSystem("auto");
 
   it("does not tell the model to write the slide bullets in words", () => {
     expect(prompt).not.toMatch(/write\s+math\s+in\s+words/i);

@@ -101,7 +101,7 @@ function publikEngine(): Engine {
 const userText = (b: ChatBody) => b.messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
 const system = (b: ChatBody) => b.messages.find((m) => m.role === "system")?.content ?? "";
 const isMerge = (b: ChatBody) => system(b) === noteReduceSystem("English");
-const isTitle = (b: ChatBody) => system(b) === titleSystem;
+const isTitle = (b: ChatBody) => system(b).startsWith(titleSystem);
 const section = (b: ChatBody) => (userText(b).includes("SECTION-B") ? "B" : "A");
 const sectionNotes = (b: ChatBody) =>
   section(b) === "B"
@@ -247,7 +247,7 @@ describe("notes: a filtered call is retried on the other tier; a note is never s
     });
     const repo = new Repo(memoryStore());
     const jobs: string[] = [];
-    const run = createNoteFromSources({ repo, engine: publikEngine(), inputs: [{ kind: "text", text: "A candle burns." }], onProgress: (j) => jobs.push(`${j.status}:${j.message}`) });
+    const run = createNoteFromSources({ language: "English", repo, engine: publikEngine(), inputs: [{ kind: "text", text: "A candle burns." }], onProgress: (j) => jobs.push(`${j.status}:${j.message}`) });
     await expect(run).rejects.toMatchObject({ kind: "incomplete" });
     await expect(run).rejects.toThrow("No note was saved: the AI provider's safety filter stopped it, also on a second AI model, and it wrote no text.");
     expect(await repo.listNotes()).toHaveLength(0);
@@ -260,7 +260,7 @@ describe("notes: a filtered call is retried on the other tier; a note is never s
       "publik-fast": (b) => (isMerge(b) ? { content: MERGED(b) } : isTitle(b) ? { content: "Candle Lecture", ending: { end: "filter", keep: 4 } } : { content: "unused" }),
     });
     const repo = new Repo(memoryStore());
-    const id = await createNoteFromSources({ repo, engine: publikEngine(), inputs: [{ kind: "text", text: BIG, filename: "faraday-candle-lecture1.txt" }] });
+    const id = await createNoteFromSources({ language: "English", repo, engine: publikEngine(), inputs: [{ kind: "text", text: BIG, filename: "faraday-candle-lecture1.txt" }] });
     const note = (await repo.getNote(id))!;
     expect(JSON.stringify(note.blocks)).not.toMatch(/high risk/i);
     expect(plainText(note.blocks)).toContain("Capillary attraction");

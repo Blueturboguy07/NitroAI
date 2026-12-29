@@ -2,7 +2,7 @@
    (pure: the text measure is a stand-in), and the call that sends the slides
    and the voice to the local server. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SLIDE, layoutSlide, wrapLines, type Measure } from "./slides";
+import { SLIDE, drawSlide, layoutSlide, wrapLines, type Measure } from "./slides";
 import { buildExplainerVideo, forgetVoiceClips, hasVoiceClips, NO_VIDEO_SERVER_MESSAGE } from "./video";
 import type { Engine } from "../engine/types";
 
@@ -21,6 +21,23 @@ describe("wrapLines", () => {
   });
   it("a word that is too wide gets its own line and is not dropped", () => {
     expect(wrapLines("a pneumonoultramicroscopic word", 100, m)).toEqual(["a", "pneumonoultramicroscopic", "word"]);
+  });
+});
+
+describe("drawSlide", () => {
+  it("an Arabic slide starts at the right side, an English slide at the left (report 5e31256e)", () => {
+    const titleOf = (title: string) => {
+      const drawn: { text: string; x: number; direction: string }[] = [];
+      const ctx = {
+        direction: "", fillRect() {}, beginPath() {}, arc() {}, fill() {},
+        measureText: (t: string) => ({ width: t.length * 10 }),
+        fillText(text: string, x: number) { drawn.push({ text, x, direction: this.direction }); },
+      };
+      drawSlide(ctx as unknown as CanvasRenderingContext2D, { title, bullets: [], narration: "" }, 0, 3);
+      return drawn[0];
+    };
+    expect(titleOf("Light")).toMatchObject({ x: SLIDE.margin, direction: "ltr" });
+    expect(titleOf("الضوء")).toMatchObject({ x: SLIDE.width - SLIDE.margin, direction: "rtl" });
   });
 });
 
@@ -185,5 +202,21 @@ describe("buildExplainerVideo", () => {
     expect(seen.map((s) => s.path)).not.toContain("/api/explainer/render");
     await buildExplainerVideo(flaky, slides, { draw });
     expect(said).toEqual(["First words.", "Second words."]); // the first slide was not paid twice
+  });
+});
+
+/* Slides now come in the language of the document; Chinese, Japanese and Thai
+   have no spaces, so a whole sentence was one line that left the slide. */
+describe("wrapLines without spaces", () => {
+  const m = (t: string) => t.length * 10;
+  it("breaks Chinese, Japanese and Thai text between characters and drops nothing", () => {
+    for (const text of ["光合作用是植物制造食物的过程", "光合成は植物が食べ物を作る仕組みです", "การสังเคราะห์ด้วยแสงของพืช"]) {
+      const lines = wrapLines(text, 60, m);
+      expect(lines.length).toBeGreaterThan(1);
+      for (const line of lines) expect(m(line)).toBeLessThanOrEqual(60);
+      expect(lines.join("")).toBe(text);
+      // A mark stays with its letter.
+      for (const line of lines) expect(line).not.toMatch(/^\p{M}/u);
+    }
   });
 });

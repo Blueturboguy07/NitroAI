@@ -209,6 +209,15 @@ async function runYtdlp(bin, pin, args, signal) {
   }
 }
 
+/* Which captions to take: those in the language of the video (yt-dlp names it:
+   "fr-FR"). YouTube also offers English captions for a French video, but they
+   are a machine translation, and the notes must be in the language of the
+   video (report 5e31256e). English, or no known language: as before. */
+export function subLangs(language) {
+  const code = /^([a-z]{2,3})(-\w+)*$/i.exec(language ?? "")?.[1];
+  return !code || /^(en|na)$/i.test(code) ? "en.*" : `${code},${language},${code}-orig`;
+}
+
 /* Extract a YouTube URL. Returns { transcript, audioBase64, audioExt, title }
    — the same shape the desktop Rust command returns, so the client handles
    both identically. `binDir` is where yt-dlp is cached/downloaded. `opts`
@@ -221,13 +230,14 @@ export async function extractYoutube(url, binDir, opts = {}) {
   );
   const outTmpl = path.join(dir, "%(id)s.%(ext)s");
   try {
-    const titleRun = await runYtdlp(bin, pin, ["--no-warnings", "--print", "title", "--", url]);
-    const title = titleRun.ok ? titleRun.stdout.trim() || null : null;
+    const info = await runYtdlp(bin, pin, ["--no-warnings", "--print", "title", "--print", "language", "--", url]);
+    const lines = info.ok ? info.stdout.trim().split(/\r?\n/) : [];
+    const title = lines[0] || null;
 
     // 1) captions (human + auto)
     await runYtdlp(bin, pin, [
       "--no-warnings", "--skip-download", "--write-auto-sub", "--write-sub",
-      "--sub-langs", "en.*", "--sub-format", "vtt", "-o", outTmpl, "--", url,
+      "--sub-langs", subLangs(lines[1]), "--sub-format", "vtt", "-o", outTmpl, "--", url,
     ]);
     for (const entry of fs.readdirSync(dir)) {
       if (!entry.endsWith(".vtt")) continue;
@@ -263,12 +273,12 @@ export const LECTURE_MAX_SECONDS = 4 * 60 * 60;
 const DOWNLOAD_TIMEOUT_MS = 45 * 60 * 1000;
 const VIDEO_EXTS = new Set(["mp4", "mkv", "webm", "mov", "m4v"]);
 
-/* Download a YouTube video file and its English captions into `outDir` (the
+/* Download a YouTube video file and its captions (subLangs) into `outDir` (the
    caller's own temp folder; the caller deletes it). The same rules as
    extractYoutube: the pinned, checked yt-dlp only, the safe options first,
    and the link as ONE argument after "--". No shell.
    Returns { videoPath, title, durationSeconds, vtt }; vtt is null when the
-   video has no English captions.
+   video has no such captions.
    `opts`: ffmpegPath (yt-dlp joins the video and sound files with it),
    signal (stops the download), onProgress(0..1); tests only: pin, fetchImpl. */
 export async function downloadLecture(url, binDir, outDir, opts = {}) {
@@ -277,7 +287,7 @@ export async function downloadLecture(url, binDir, outDir, opts = {}) {
   const bin = await ensureYtdlp(binDir, opts);
   const outTmpl = path.join(outDir, "video.%(ext)s");
 
-  const info = await runYtdlp(bin, pin, ["--no-warnings", "--no-playlist", "--print", "title", "--print", "duration", "--", url], signal);
+  const info = await runYtdlp(bin, pin, ["--no-warnings", "--no-playlist", "--print", "title", "--print", "language", "--print", "duration", "--", url], signal);
   signal?.throwIfAborted();
   if (!info.ok) throw new Error(`yt-dlp failed: ${info.stderr.trim().slice(0, 400)}`);
   const lines = info.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -291,7 +301,7 @@ export async function downloadLecture(url, binDir, outDir, opts = {}) {
   // end: the video is then cut on silence alone.
   await runYtdlp(bin, pin, [
     "--no-warnings", "--no-playlist", "--skip-download", "--write-auto-sub", "--write-sub",
-    "--sub-langs", "en.*", "--sub-format", "vtt", "-o", outTmpl, "--", url,
+    "--sub-langs", subLangs(lines.length > 2 ? lines[lines.length - 2] : null), "--sub-format", "vtt", "-o", outTmpl, "--", url,
   ], signal);
   signal?.throwIfAborted();
   let vtt = null;

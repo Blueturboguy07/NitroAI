@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { renderMath, renderRichInline } from "../lib/markdown";
 import { uuid } from "../lib/ids";
+import { textDirection } from "../lib/language";
 import type { Block, BlockType } from "../lib/types";
 
 /* Custom block editor: click a block to edit its Markdown source; blur to render.
@@ -101,6 +102,7 @@ export default function BlockEditor({
 
   return (
     <div
+      dir={textDirection(blocks.map((b) => b.text).join(" "))}
       className="selectable mx-auto max-w-3xl space-y-2.5 text-[15px] leading-7 break-words"
       onClick={() => setSlash(null)}
     >
@@ -211,6 +213,7 @@ function Row({
       <div className="relative">
         <textarea
           ref={ref}
+          dir="auto"
           value={block.text}
           onChange={(e) => {
             onText(e.target.value);
@@ -282,21 +285,21 @@ function Row({
       return <h3 {...clickToEdit} className="cursor-text pt-3 font-display text-lg font-bold">{inner}</h3>;
     case "bullet":
       return (
-        <div {...clickToEdit} className="flex cursor-text gap-2.5 pl-1">
+        <div {...clickToEdit} className="flex cursor-text gap-2.5 ps-1">
           <span className="mt-2 size-1.5 shrink-0 rounded-full bg-ink-faint" />
           <div className="flex-1">{inner}</div>
         </div>
       );
     case "numbered":
       return (
-        <div {...clickToEdit} className="flex cursor-text gap-2.5 pl-1">
+        <div {...clickToEdit} className="flex cursor-text gap-2.5 ps-1">
           <span className="shrink-0 font-semibold text-ink-dim tabular-nums">{index}.</span>
           <div className="flex-1">{inner}</div>
         </div>
       );
     case "todo":
       return (
-        <div className="flex items-start gap-2.5 pl-1">
+        <div className="flex items-start gap-2.5 ps-1">
           <input
             type="checkbox"
             checked={!!block.checked}
@@ -313,7 +316,7 @@ function Row({
       );
     case "quote":
       return (
-        <blockquote {...clickToEdit} className="cursor-text border-l-[3px] border-accent/60 pl-4 text-ink-dim italic">
+        <blockquote {...clickToEdit} className="cursor-text border-s-[3px] border-accent/60 ps-4 text-ink-dim italic">
           {inner}
         </blockquote>
       );
@@ -327,6 +330,7 @@ function Row({
     case "code":
       return (
         <pre
+          dir="ltr"
           onClick={onEdit}
           className="cursor-text overflow-x-auto rounded-xl border border-edge bg-panel p-4 font-mono text-[13px] leading-6"
         >
@@ -353,7 +357,7 @@ function Row({
                     return (
                       <Tag
                         key={c}
-                        className={`border border-edge px-3 py-2 text-left ${r === 0 ? "font-semibold" : ""}`}
+                        className={`border border-edge px-3 py-2 text-start ${r === 0 ? "font-semibold" : ""}`}
                         dangerouslySetInnerHTML={{ __html: renderRichInline(cell) }}
                       />
                     );

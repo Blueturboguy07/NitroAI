@@ -198,7 +198,7 @@ class TitleFailEngine implements Engine {
     return { chat: true, transcription: true, tts: true, embeddings: true };
   }
   async complete(opts: CompletionOptions, onToken?: TokenHandler): Promise<string> {
-    if (opts.system === titleSystem) {
+    if (opts.system?.startsWith(titleSystem)) {
       if (this.how === "cut") throw truncatedError("# Partial notes");
       if (this.how === "fail") throw new EngineError("The AI service is busy.", "unknown");
       return "# **Title: The Calvin Cycle**";

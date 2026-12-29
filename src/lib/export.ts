@@ -4,6 +4,7 @@
 
 import katex from "katex";
 import type { Block, Note } from "./types";
+import { textDirection } from "./language";
 import { blocksToMarkdown, renderInline, renderMath } from "./markdown";
 
 function escapeHtml(text: string): string {
@@ -206,7 +207,12 @@ const PRINT_STYLE = `
   hr { border: none; border-top: 1px solid #ccc; margin: 1.5em 0; }
   .math { text-align: center; }
   sub, sup { line-height: 0; }
+  [dir="rtl"] th, [dir="rtl"] td { text-align: right; }
+  [dir="rtl"] blockquote { border-left: none; border-right: 3px solid #ccc; padding: 0 1em 0 0; }
+  pre, .math { direction: ltr; }
 `;
+
+const bodyTag = (note: Note) => `<body dir="${textDirection(note.blocks.map((b) => b.text).join(" "))}">`;
 
 /** A minimal Word-compatible HTML document string (suitable for saving as .doc). */
 export function exportDocxHtml(note: Note): string {
@@ -225,7 +231,7 @@ export function exportDocxHtml(note: Note): string {
 <![endif]-->
 <style>${PRINT_STYLE}</style>
 </head>
-<body>
+${bodyTag(note)}
 <h1>${escapeHtml(note.title)}</h1>
 ${bodyHtml}
 </body>
@@ -242,7 +248,7 @@ export function exportPdfHtml(note: Note): string {
 <title>${escapeHtml(note.title)}</title>
 <style>${PRINT_STYLE}</style>
 </head>
-<body>
+${bodyTag(note)}
 <h1>${escapeHtml(note.title)}</h1>
 ${blocksToHtml(note.blocks, "pdf")}
 </body>

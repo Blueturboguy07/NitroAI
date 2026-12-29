@@ -321,10 +321,10 @@ function QuestionCard({
   const isAnswered = !!answer;
 
   return (
-    <div className="rounded-card border border-edge bg-card p-6 shadow-soft">
+    <div dir="auto" className="rounded-card border border-edge bg-card p-6 shadow-soft">
       <div className="flex items-start justify-between gap-4">
         <p className="font-display text-base font-semibold text-ink">
-          <span className="mr-2 text-ink-faint">{index + 1}.</span>
+          <span className="me-2 text-ink-faint">{index + 1}.</span>
           {q.question}
         </p>
         {isAnswered &&
@@ -338,6 +338,7 @@ function QuestionCard({
       {q.type === "fill_blank" ? (
         <div className="mt-4 flex items-center gap-2">
           <input
+            dir="auto"
             value={isAnswered ? String(answer.chosen) : draft}
             onChange={(e) => onDraftChange(e.target.value)}
             disabled={isAnswered}
@@ -370,7 +371,7 @@ function QuestionCard({
                 key={i}
                 disabled={isAnswered}
                 onClick={() => onAnswer(i)}
-                className={`rounded-xl border px-4 py-2.5 text-left text-sm font-semibold ${cls}`}
+                className={`rounded-xl border px-4 py-2.5 text-start text-sm font-semibold ${cls}`}
               >
                 {opt}
               </button>
