@@ -24,6 +24,11 @@ const DEFAULT_BASE_URL = "http://localhost:11434";
    the friendliest first-run experience for a non-technical user who picks the
    local engine; power users can point at a larger model in Settings. */
 const DEFAULT_MODEL = "qwen2.5:3b";
+/* Without num_ctx Ollama uses a small default context and cuts a longer
+   prompt without a word. The top limit keeps the memory use within what a
+   computer with 8 GB can hold. */
+const MIN_CONTEXT = 4096;
+const MAX_CONTEXT = 16384;
 
 export class LocalEngine implements Engine {
   readonly mode = "local" as const;
@@ -41,11 +46,12 @@ export class LocalEngine implements Engine {
   }
 
   async complete(opts: CompletionOptions, onToken?: TokenHandler): Promise<string> {
+    const messages = buildMessages(opts);
     const res = await this.post("/api/chat", {
       model: this.model,
-      messages: buildMessages(opts),
+      messages,
       stream: true,
-      options: buildOptions(opts),
+      options: buildOptions(opts, messages),
     }, opts.signal);
 
     if (!res.body) throw new EngineError("Ollama returned an empty stream.", "unknown");
@@ -108,8 +114,8 @@ export class LocalEngine implements Engine {
       model: this.model,
       messages,
       stream: false,
-      format: "json",
-      options: buildOptions(opts),
+      format: Object.keys(opts.schema).length ? opts.schema : "json",
+      options: buildOptions(opts, messages),
     }, opts.signal);
 
     const json = await res.json();
@@ -178,7 +184,13 @@ export class LocalEngine implements Engine {
       if (err instanceof Error && err.name === "AbortError") throw err;
       throw unreachable(this.baseUrl);
     }
-    if (!res.ok) throw unreachable(this.baseUrl);
+    if (!res.ok) {
+      // Ollama before 0.5 takes only "json" as the format, not a schema.
+      if (typeof body.format === "object" && (res.status === 400 || res.status === 500)) {
+        return this.post(path, { ...body, format: "json" }, signal);
+      }
+      throw unreachable(this.baseUrl);
+    }
     return res;
   }
 }
@@ -192,8 +204,20 @@ function buildMessages(opts: CompletionOptions): Array<{ role: string; content: 
   return out;
 }
 
-function buildOptions(opts: CompletionOptions): Record<string, number> {
-  const options: Record<string, number> = {};
+/* Room for the real input plus the answer, in doubling steps: Ollama loads
+   the model again each time num_ctx changes. English is about 4 characters
+   per token (3 here, for a margin); other scripts can be 1 per token. */
+function contextSize(messages: Array<{ content: string }>, answerTokens = 2048): number {
+  const text = messages.map((m) => m.content).join("\n");
+  const other = text.replace(/[\x00-\x7f]/g, "").length;
+  const need = Math.ceil((text.length - other) / 3) + other + answerTokens;
+  let size = MIN_CONTEXT;
+  while (size < need && size < MAX_CONTEXT) size *= 2;
+  return size;
+}
+
+function buildOptions(opts: CompletionOptions, messages: Array<{ content: string }>): Record<string, number> {
+  const options: Record<string, number> = { num_ctx: contextSize(messages, opts.maxTokens) };
   if (opts.temperature !== undefined) options.temperature = opts.temperature;
   if (opts.maxTokens !== undefined) options.num_predict = opts.maxTokens;
   return options;
