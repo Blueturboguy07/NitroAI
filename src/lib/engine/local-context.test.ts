@@ -18,12 +18,14 @@ let server: Server;
 let url: string;
 let sent: Sent[];
 let oldServer: boolean;
+let largest: number; // the context that this computer has memory for
 
 const quiz = { questions: [{ type: "true_false", topic: "Cells", difficulty: "basic", question: "Cells divide.", options: ["True", "False"], correctIndex: 0, explanation: "They do." }] };
 
 beforeEach(async () => {
   sent = [];
   oldServer = false;
+  largest = Infinity;
   server = createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => (raw += d));
@@ -34,6 +36,9 @@ beforeEach(async () => {
       // Ollama before 0.5 reads `format` as a string.
       if (oldServer && typeof body.format === "object") {
         return void res.writeHead(400).end('{"error":"json: cannot unmarshal object into Go struct field ChatRequest.format of type string"}');
+      }
+      if ((body.options.num_ctx ?? 0) > largest) {
+        return void res.writeHead(500).end('{"error":"model requires more system memory (9.1 GiB) than is available (6.2 GiB)"}');
       }
       const content = body.stream ? "Notes." : JSON.stringify(quiz);
       res.end(`${JSON.stringify({ message: { content }, done: true, done_reason: "stop" })}\n`);
@@ -66,7 +71,7 @@ describe("LocalEngine context size and output format", () => {
     await engine.complete({ messages: [{ role: "user", content: "细".repeat(30_000) }], maxTokens: 1000 });
     // Non-Latin text is about one token per character.
     await engine.complete({ messages: [{ role: "user", content: "细".repeat(5000) }], maxTokens: 1000 });
-    expect(sent.map((s) => s.options.num_ctx)).toEqual([4096, 16384, 8192]);
+    expect(sent.map((s) => s.options.num_ctx)).toEqual([4096, 32768, 8192]);
   });
 
   it("sends the schema as the format", async () => {
@@ -79,6 +84,20 @@ describe("LocalEngine context size and output format", () => {
     const out = await new LocalEngine(url).structured({ messages: [{ role: "user", content: "x" }], schema, schemaName: "quiz" });
     expect(out).toEqual(quiz);
     expect(sent.map((s) => s.format)).toEqual([schema, "json"]);
+  });
+
+  it("does not ask for the memory of a long note when the note is short", async () => {
+    await generateQuiz(new LocalEngine(url), { ...note, sourceText: "Cells divide. ".repeat(20) } as Note, { count: 5 });
+    expect(sent[0].options.num_ctx).toBeLessThanOrEqual(8192);
+  });
+
+  it("uses the default context on a computer without the memory for a larger one", async () => {
+    largest = 4096;
+    expect(await generateQuiz(new LocalEngine(url), note, { count: 15 })).toHaveLength(1);
+    expect(sent.at(-1)!.options.num_ctx).toBeUndefined();
+    const parts: string[] = [];
+    await new LocalEngine(url).complete({ messages: [{ role: "user", content: long }], maxTokens: 12_000 }, (t) => void parts.push(t));
+    expect(parts.join("")).toBe("Notes.");
   });
 
   it("does not ask twice when the model is not there", async () => {

@@ -25,10 +25,13 @@ const DEFAULT_BASE_URL = "http://localhost:11434";
    local engine; power users can point at a larger model in Settings. */
 const DEFAULT_MODEL = "qwen2.5:3b";
 /* Without num_ctx Ollama uses a small default context and cuts a longer
-   prompt without a word. The top limit keeps the memory use within what a
-   computer with 8 GB can hold. */
+   prompt without a word. Only a long text in a script such as Chinese needs
+   the top limit; a computer that cannot hold it gets the default (see post).
+   The answer limits of the app are made for cloud models: a real answer fits
+   in ANSWER_ROOM, so a short note does not ask for the memory of a long one. */
 const MIN_CONTEXT = 4096;
-const MAX_CONTEXT = 16384;
+const MAX_CONTEXT = 32768;
+const ANSWER_ROOM = 4096;
 
 export class LocalEngine implements Engine {
   readonly mode = "local" as const;
@@ -185,9 +188,12 @@ export class LocalEngine implements Engine {
       throw unreachable(this.baseUrl);
     }
     if (!res.ok) {
-      // Ollama before 0.5 takes only "json" as the format, not a schema.
-      if (typeof body.format === "object" && (res.status === 400 || res.status === 500)) {
-        return this.post(path, { ...body, format: "json" }, signal);
+      if ([400, 422, 500].includes(res.status)) {
+        // Ollama before 0.5 takes only "json" as the format, not a schema. A
+        // computer without the memory for num_ctx still runs the default.
+        if (typeof body.format === "object") return this.post(path, { ...body, format: "json" }, signal);
+        const { num_ctx, ...options } = (body.options ?? {}) as Record<string, number>;
+        if (num_ctx) return this.post(path, { ...body, options }, signal);
       }
       throw unreachable(this.baseUrl);
     }
@@ -210,7 +216,7 @@ function buildMessages(opts: CompletionOptions): Array<{ role: string; content: 
 function contextSize(messages: Array<{ content: string }>, answerTokens = 2048): number {
   const text = messages.map((m) => m.content).join("\n");
   const other = text.replace(/[\x00-\x7f]/g, "").length;
-  const need = Math.ceil((text.length - other) / 3) + other + answerTokens;
+  const need = Math.ceil((text.length - other) / 3) + other + Math.min(answerTokens, ANSWER_ROOM);
   let size = MIN_CONTEXT;
   while (size < need && size < MAX_CONTEXT) size *= 2;
   return size;
