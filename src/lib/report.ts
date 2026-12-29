@@ -28,3 +28,14 @@ export function setupReport(): void {
     },
   });
 }
+
+/* The step shows one time for each install (localStorage; the desktop app keeps
+   its address between starts). The app's dialogs have no dialog role, so their
+   backdrop (fixed, full window) tells that one is open. */
+export function showFeedbackStep(path: () => string): (() => void) | undefined {
+  // The tests' DOM has no matchMedia: no step there.
+  if (typeof window.matchMedia !== "function") return;
+  return PublikReport.step({
+    ready: () => (path() === "/" || path() === "/settings") && !document.querySelector(".fixed.inset-0"),
+  });
+}
