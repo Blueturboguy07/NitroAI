@@ -18,6 +18,8 @@ import { uuid, now } from "../ids";
 import { markdownToBlocks, plainText, stripFence } from "../markdown";
 import { newCardState } from "../study/fsrs";
 import { capTokens, chunkByTokens, estimateTokens } from "./chunk";
+import { languageRule } from "../language";
+import { getEnginePrefs } from "../prefs";
 import {
   chatSystem,
   explainerSchema,
@@ -332,6 +334,18 @@ export function contentFor(note: Note): string {
   return note.sourceText?.trim() ? note.sourceText : plainText(note.blocks);
 }
 
+/* The language setting, read when a generator starts. */
+const chosenLanguage = (): string => getEnginePrefs().language;
+
+/* A piece of the original document, from its middle (a cover page can be in
+   another language). The study tools read the notes, and an older note is in
+   English whatever the document was. */
+function documentSample(note: Note): string {
+  const source = note.sourceText?.trim() ?? "";
+  const start = Math.max(0, Math.floor((source.length - 600) / 2));
+  return source.slice(start, start + 600);
+}
+
 /* The model's title line without markdown or a "Title:" label: "# Partial
    notes" → "Partial notes", "**Calvin Cycle**" → "Calvin Cycle". "" when
    nothing is left (generateTitle then fails and the pipeline uses the file
@@ -353,7 +367,7 @@ function cleanTitle(raw: string): string {
 export async function generateNoteBody(
   engine: Engine,
   sourceText: string,
-  language = "English",
+  language = chosenLanguage(),
   onToken?: TokenHandler,
 ): Promise<Block[]> {
   const chunks = chunkByTokens(sourceText, NOTE_CHUNK_TOKENS, 150);
@@ -446,11 +460,12 @@ export async function generateNoteBody(
 export async function generateTitle(
   engine: Engine,
   text: string,
+  language = chosenLanguage(),
 ): Promise<string> {
   // 30 tokens used to be the cap: a fast-tier model that thought for 30
   // tokens returned no title (3 of 5 capped title calls in prod).
   const { text: title, cut } = await completeToFit(engine, {
-    system: titleSystem,
+    system: `${titleSystem}\n${languageRule(language)}`,
     messages: [{ role: "user", content: titleUser(text) }],
     tier: "fast",
     temperature: 0.3,
@@ -470,12 +485,14 @@ export async function generateTitle(
 export async function generateFlashcards(
   engine: Engine,
   note: Note,
+  language = chosenLanguage(),
 ): Promise<Flashcard[]> {
   const content = studyContent(note);
+  const sample = documentSample(note);
   const { topics } = await structuredToFit<{ topics: string[] }>(
     engine,
     {
-      system: topicsSystem,
+      system: topicsSystem(language, sample),
       messages: [{ role: "user", content }],
       schema: topicsSchema as unknown as Record<string, unknown>,
       schemaName: "topics",
@@ -490,7 +507,7 @@ export async function generateFlashcards(
   }>(
     engine,
     {
-      system: flashcardsSystem(topics.length ? topics : ["General"]),
+      system: flashcardsSystem(topics.length ? topics : ["General"], language, sample),
       messages: [{ role: "user", content }],
       schema: flashcardsSchema as unknown as Record<string, unknown>,
       schemaName: "flashcards",
@@ -516,6 +533,7 @@ export interface QuizOptions {
   count?: number;
   difficulty?: "basic" | "intermediate" | "exam";
   types?: QuizType[];
+  language?: string;
 }
 
 export async function generateQuiz(
@@ -527,6 +545,7 @@ export async function generateQuiz(
   const difficulty = opts.difficulty ?? "intermediate";
   const types = opts.types ?? ["mcq", "true_false", "fill_blank"];
   const content = studyContent(note);
+  const language = opts.language ?? chosenLanguage();
   /* Blind test r2, problem 7: a small local model can return questions the
      screen cannot show (a true_false with no options crashed the Quiz tab).
      Every question is checked and made whole here; what cannot be fixed is
@@ -535,7 +554,7 @@ export async function generateQuiz(
     const { questions } = await structuredToFit<{ questions: unknown }>(
       engine,
       {
-        system: quizSystem({ count, difficulty, types }),
+        system: quizSystem({ count, difficulty, types, language, sample: documentSample(note) }),
         messages: [{ role: "user", content }],
         schema: quizSchema as unknown as Record<string, unknown>,
         schemaName: "quiz",
@@ -565,6 +584,7 @@ export async function chatAnswer(
   question: string,
   onToken?: TokenHandler,
   onRestart?: () => void,
+  language = chosenLanguage(),
 ): Promise<string> {
   const messages: ChatMessage[] = [
     ...history.map((h) => ({ role: h.role, content: h.content })),
@@ -573,7 +593,7 @@ export async function chatAnswer(
   const { text, cut, retried } = await completeToFit(
     engine,
     {
-      system: chatSystem(note.title, studyContent(note)),
+      system: chatSystem(note.title, studyContent(note), language, documentSample(note)),
       messages,
       tier: "strong",
       temperature: 0.3,
@@ -606,6 +626,7 @@ export async function generatePodcastScript(
   engine: Engine,
   note: Note,
   length: "short" | "medium" | "long" = "short",
+  language = chosenLanguage(),
 ): Promise<Podcast> {
   const content = studyContent(note);
   const { lines } = await structuredToFit<{
@@ -613,7 +634,7 @@ export async function generatePodcastScript(
   }>(
     engine,
     {
-      system: podcastSystem(length),
+      system: podcastSystem(length, language, documentSample(note)),
       messages: [{ role: "user", content }],
       schema: podcastSchema as unknown as Record<string, unknown>,
       schemaName: "podcast",
@@ -686,11 +707,15 @@ export function tidyExplainerSlides(raw: unknown): ExplainerSlide[] {
 
 /* The script of a short explainer video, from the note: one call on the
    FAST tier. */
-export async function generateExplainerScript(engine: Engine, note: Note): Promise<ExplainerSlide[]> {
+export async function generateExplainerScript(
+  engine: Engine,
+  note: Note,
+  language = chosenLanguage(),
+): Promise<ExplainerSlide[]> {
   const { slides } = await structuredToFit<{ slides: ExplainerSlide[] }>(
     engine,
     {
-      system: explainerSystem(),
+      system: explainerSystem(language, documentSample(note)),
       messages: [{ role: "user", content: studyContent(note) }],
       schema: explainerSchema as unknown as Record<string, unknown>,
       schemaName: "explainer",

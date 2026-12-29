@@ -24,19 +24,26 @@ export interface SlideLayout {
   textX: number;
 }
 
+/* Chinese, Japanese and Thai write no spaces between words: a line may break
+   between any two characters (a mark stays with its letter). */
+const NO_SPACES = /[\u0e00-\u0e7f\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
 /* `text` broken into lines no wider than `maxWidth`. A single word that is
    too wide gets its own line (it is never dropped). */
 export function wrapLines(text: string, maxWidth: number, measure: (t: string) => number): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && measure(next) > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
+    const pieces = NO_SPACES.test(word) ? word.match(/\P{M}\p{M}*/gu)! : [word];
+    pieces.forEach((piece, i) => {
+      const next = line ? `${line}${i ? "" : " "}${piece}` : piece;
+      if (line && measure(next) > maxWidth) {
+        lines.push(line);
+        line = piece;
+      } else {
+        line = next;
+      }
+    });
   }
   if (line) lines.push(line);
   return lines;

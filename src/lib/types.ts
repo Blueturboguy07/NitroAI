@@ -209,7 +209,10 @@ export interface EnginePrefs {
   /* Per-mode model selection; empty string = provider/engine default. */
   cloudModel?: string;
   localModel?: string;
+  /* "auto" (the language of the document) or a name from lib/language.ts. */
   language: string;
+  /* True once a person picked the language in Settings. */
+  languageChosen?: boolean;
   /* The publik API disclosure_version the user accepted; 0 = never shown. */
   publikDisclosureAck?: number;
   /* "Keep my library in my publik account" (lib/libraryBackup.ts). Off until

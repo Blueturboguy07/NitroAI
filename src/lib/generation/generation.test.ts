@@ -33,7 +33,7 @@ class FakeEngine implements Engine {
     this.completeCalls++;
     // Title vs note: the title prompt (its cap is no longer tiny — a
     // reasoning model needs room to think before a 6-word title).
-    if (opts.system === titleSystem) {
+    if (opts.system?.startsWith(titleSystem)) {
       onToken?.("Photosynthesis Basics");
       return "Photosynthesis Basics";
     }

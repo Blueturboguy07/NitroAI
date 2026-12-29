@@ -31,6 +31,7 @@ import { backupCopy } from "../lib/libraryBackup";
 import { exportMarkdown, downloadText } from "../lib/export";
 import type { EngineMode } from "../lib/types";
 import { dataFolderFor } from "../lib/platform";
+import { LANGUAGES, SAME_LANGUAGE } from "../lib/language";
 
 const DATA_FOLDER = dataFolderFor();
 
@@ -307,7 +308,21 @@ export default function Settings() {
             </span>
 
             <div className="mt-5 w-full space-y-3">
-              <Field label="Language" value={prefs.language} editable />
+              <label className="block rounded-xl border border-edge bg-panel px-4 py-3">
+                <span className="text-xs font-semibold text-ink-faint">Language</span>
+                <select
+                  value={prefs.language}
+                  onChange={(e) => savePrefs({ ...prefs, language: e.target.value, languageChosen: true })}
+                  className="-ml-1 block w-full rounded bg-panel text-sm font-semibold text-ink"
+                >
+                  <option value={SAME_LANGUAGE}>Same as the document</option>
+                  {LANGUAGES.map(([name, own]) => (
+                    <option key={name} value={name}>
+                      {own ? `${name} (${own})` : name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <Field label="Data folder" value={DATA_FOLDER} copyable />
             </div>
           </div>
@@ -478,12 +493,10 @@ export default function Settings() {
 function Field({
   label,
   value,
-  editable,
   copyable,
 }: {
   label: string;
   value: string;
-  editable?: boolean;
   copyable?: boolean;
 }) {
   return (
@@ -492,7 +505,6 @@ function Field({
         <p className="text-xs font-semibold text-ink-faint">{label}</p>
         <p className="truncate text-sm font-semibold">{value}</p>
       </div>
-      {editable && <Pencil className="size-3.5 shrink-0 text-ink-faint" />}
       {copyable && (
         <button
           onClick={() => navigator.clipboard.writeText(value)}

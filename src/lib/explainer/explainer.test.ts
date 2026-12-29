@@ -187,3 +187,19 @@ describe("buildExplainerVideo", () => {
     expect(said).toEqual(["First words.", "Second words."]); // the first slide was not paid twice
   });
 });
+
+/* Slides now come in the language of the document; Chinese, Japanese and Thai
+   have no spaces, so a whole sentence was one line that left the slide. */
+describe("wrapLines without spaces", () => {
+  const m = (t: string) => t.length * 10;
+  it("breaks Chinese, Japanese and Thai text between characters and drops nothing", () => {
+    for (const text of ["光合作用是植物制造食物的过程", "光合成は植物が食べ物を作る仕組みです", "การสังเคราะห์ด้วยแสงของพืช"]) {
+      const lines = wrapLines(text, 60, m);
+      expect(lines.length).toBeGreaterThan(1);
+      for (const line of lines) expect(m(line)).toBeLessThanOrEqual(60);
+      expect(lines.join("")).toBe(text);
+      // A mark stays with its letter.
+      for (const line of lines) expect(line).not.toMatch(/^\p{M}/u);
+    }
+  });
+});
