@@ -672,7 +672,10 @@ export async function generatePodcastScript(
     },
     "podcast script",
   );
-  return { id: uuid(), noteId: note.id, length, script: lines, createdAt: now() };
+  // A line with no words showed as an empty bubble.
+  const script = (lines ?? []).filter((l) => String(l?.text ?? "").trim());
+  if (!script.length) throw new EngineError("The AI wrote no podcast script, so nothing was saved. Try again.", "unknown");
+  return { id: uuid(), noteId: note.id, length, script, createdAt: now() };
 }
 
 export const DEFAULT_VOICES = { host: "alloy", guest: "nova" } as const;
@@ -708,7 +711,7 @@ function oneLine(value: unknown): string {
 function cutAt(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max);
-  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("? "), head.lastIndexOf("! "));
+  const sentence = Math.max(...[". ", "? ", "! ", "。", "！", "？"].map((end) => head.lastIndexOf(end)));
   if (sentence > max * 0.5) return head.slice(0, sentence + 1);
   const word = head.lastIndexOf(" ");
   return `${head.slice(0, word > 0 ? word : max).replace(/[,;:]$/, "")}…`;

@@ -68,6 +68,8 @@ export class LocalEngine implements Engine {
     let finished = false;
     // A thinking model (qwen3, deepseek-r1 …) streams its thinking apart.
     let reasoned = false;
+    // Why Ollama stopped, when it says so inside the stream.
+    let refusal = "";
 
     while (true) {
       const { done, value } = await reader.read();
@@ -86,6 +88,7 @@ export class LocalEngine implements Engine {
             onToken?.(delta);
           }
           if (typeof json.message?.thinking === "string" && json.message.thinking) reasoned = true;
+          if (typeof json.error === "string") refusal = json.error;
           if (json.done === true) finished = true;
           if (json.done === true && typeof json.done_reason === "string") doneReason = json.done_reason;
         } catch {
@@ -93,6 +96,7 @@ export class LocalEngine implements Engine {
         }
       }
     }
+    if (refusal && !full) throw refused(refusal);
     // num_predict reached (Ollama's finish_reason "length").
     if (doneReason === "length") throw truncatedError(full, undefined, reasoned);
     if (!finished) throw incompleteError(full, "none");
@@ -195,6 +199,10 @@ export class LocalEngine implements Engine {
         const { num_ctx, ...options } = (body.options ?? {}) as Record<string, number>;
         if (num_ctx) return this.post(path, { ...body, options }, signal);
       }
+      // Ollama answered, so it runs: show its own reason (no such model, not
+      // enough memory, ...), not "not reachable".
+      const reason = await res.text().then((t) => String(JSON.parse(t).error ?? "")).catch(() => "");
+      if (reason.trim()) throw refused(reason, res.status === 404);
       throw unreachable(this.baseUrl);
     }
     return res;
@@ -227,6 +235,10 @@ function buildOptions(opts: CompletionOptions, messages: Array<{ content: string
   if (opts.temperature !== undefined) options.temperature = opts.temperature;
   if (opts.maxTokens !== undefined) options.num_predict = opts.maxTokens;
   return options;
+}
+
+function refused(reason: string, modelMissing = false): EngineError {
+  return new EngineError(`Ollama refused: ${reason.trim().slice(0, 300)}`, modelMissing ? "model_missing" : "unknown");
 }
 
 function unreachable(baseUrl: string): EngineError {

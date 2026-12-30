@@ -46,7 +46,7 @@ function recorder() {
         topics: ["Lumière"],
         cards: [],
         questions: [{ type: "true_false", question: "Vrai ?", options: ["True", "False"], correctIndex: 0 }],
-        lines: [],
+        lines: [{ speaker: "host", text: "Bonjour.", spoken: "Bonjour." }],
         slides: [{ title: "Titre", bullets: [], narration: "Texte." }],
       } as T;
     },
