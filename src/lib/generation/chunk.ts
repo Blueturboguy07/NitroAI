@@ -5,25 +5,45 @@
    engine's own backoff handles the edges). */
 
 const WIDE = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/g;
+const WIDE_CHAR = new RegExp(WIDE.source);
 
-export function estimateTokens(text: string): number {
+function weigh(text: string): number {
   const wide = text.match(WIDE)?.length ?? 0;
-  return Math.ceil((text.length - wide) / 4 + wide);
+  return (text.length - wide) / 4 + wide;
 }
 
-/* How many characters of this text make `tokens` tokens. */
-function charsFor(text: string, tokens: number): number {
-  const all = estimateTokens(text);
-  return all ? Math.floor((tokens * text.length) / all) : tokens * 4;
+export function estimateTokens(text: string): number {
+  return Math.ceil(weigh(text));
+}
+
+/* Where the text from `start` on is `tokens` tokens long. Counted one by one:
+   an average is wrong for a text that is part English and part Chinese. */
+function endOf(text: string, start: number, tokens: number): number {
+  let left = tokens;
+  let i = start;
+  for (; i < text.length; i++) {
+    left -= WIDE_CHAR.test(text[i]) ? 1 : 0.25;
+    if (left < 0) break;
+  }
+  return i;
+}
+
+/* The last `tokens` tokens of the text. */
+function tailOf(text: string, tokens: number): string {
+  let left = tokens;
+  let i = text.length;
+  while (i > 0) {
+    left -= WIDE_CHAR.test(text[i - 1]) ? 1 : 0.25;
+    if (left < 0) break;
+    i--;
+  }
+  return text.slice(i);
 }
 
 /* Trim text to at most `maxTokens` (keeps the head, where the important context
    usually is). Used for study-tool grounding where a distilled slice is fine. */
 export function capTokens(text: string, maxTokens: number): string {
-  let head = text.slice(0, maxTokens * 4);
-  // The head can hold more wide characters than the rest, so measure again.
-  while (estimateTokens(head) > maxTokens) head = head.slice(0, charsFor(head, maxTokens));
-  return head;
+  return text.slice(0, endOf(text, 0, maxTokens));
 }
 
 /* Split text into chunks each <= maxTokens, breaking on paragraph then sentence
@@ -34,20 +54,23 @@ export function chunkByTokens(
   maxTokens: number,
   overlapTokens = 0,
 ): string[] {
-  const maxChars = Math.max(200, charsFor(text, maxTokens));
-  if (text.length <= maxChars) return text.trim() ? [text] : [];
+  const budget = Math.max(50, maxTokens);
+  if (weigh(text) <= budget) return text.trim() ? [text] : [];
 
   // Break into paragraph-ish units first.
-  const units = splitUnits(text, maxChars);
+  const units = splitUnits(text, budget);
   const chunks: string[] = [];
   let cur = "";
+  let size = 0;
   for (const u of units) {
-    if (cur && cur.length + u.length + 2 > maxChars) {
+    const own = weigh(u);
+    if (cur && size + own + 0.5 > budget) {
       chunks.push(cur.trim());
       // carry overlap from the tail of the previous chunk
-      const overlapChars = overlapTokens ? charsFor(text, overlapTokens) : 0;
-      cur = overlapChars > 0 ? cur.slice(-overlapChars) + "\n\n" : "";
+      cur = overlapTokens > 0 ? tailOf(cur, overlapTokens) + "\n\n" : "";
+      size = weigh(cur);
     }
+    size += own + (cur ? 0.5 : 0); // the empty line between them
     cur += (cur ? "\n\n" : "") + u;
   }
   if (cur.trim()) chunks.push(cur.trim());
@@ -55,11 +78,11 @@ export function chunkByTokens(
 }
 
 /* Paragraphs, further split if a single paragraph exceeds the budget. */
-function splitUnits(text: string, maxChars: number): string[] {
+function splitUnits(text: string, budget: number): string[] {
   const paras = text.split(/\n\s*\n/);
   const out: string[] = [];
   for (const p of paras) {
-    if (p.length <= maxChars) {
+    if (weigh(p) <= budget) {
       if (p.trim()) out.push(p.trim());
       continue;
     }
@@ -67,18 +90,26 @@ function splitUnits(text: string, maxChars: number): string[] {
     // Chinese and Japanese end a sentence with no space after it.
     const sentences = p.split(/(?<=[.!?])\s+|(?<=[。！？])/);
     let buf = "";
+    let size = 0;
     for (const s of sentences) {
-      if (s.length > maxChars) {
+      const own = weigh(s);
+      if (own > budget) {
         if (buf.trim()) out.push(buf.trim());
         buf = "";
-        for (let i = 0; i < s.length; i += maxChars) out.push(s.slice(i, i + maxChars));
+        size = 0;
+        for (let i = 0, end = 0; i < s.length; i = end) {
+          end = endOf(s, i, budget);
+          out.push(s.slice(i, end));
+        }
         continue;
       }
-      if (buf.length + s.length + 1 > maxChars) {
+      if (size + own + 0.25 > budget) {
         if (buf.trim()) out.push(buf.trim());
         buf = "";
+        size = 0;
       }
-      buf += (buf ? " " : "") + s;
+      size += own + (buf ? 0.25 : 0);
+      buf += (buf && !/[。！？]$/.test(buf) ? " " : "") + s;
     }
     if (buf.trim()) out.push(buf.trim());
   }

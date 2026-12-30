@@ -55,6 +55,19 @@ describe("Chinese and Japanese texts", () => {
   it("caps study text at the token limit", () => {
     expect(estimateTokens(capTokens(long, 8000))).toBeLessThanOrEqual(8000);
   });
+  it("keeps the budget in a text that is part English and part Chinese, and loses nothing", () => {
+    const mixed = "Plants use light to make sugar. ".repeat(4000) + "\n\n" + long;
+    const chunks = chunkByTokens(mixed, 6000);
+    expect(Math.max(...chunks.map(estimateTokens))).toBeLessThanOrEqual(6000);
+    expect(chunks.join("").replace(/\s+/g, "")).toBe(mixed.replace(/\s+/g, ""));
+  });
+  it("fills the study limit when the text starts in English", () => {
+    const study = "Plants use light to make sugar. ".repeat(500) + long;
+    expect(estimateTokens(capTokens(study, 8000))).toBe(8000);
+  });
+  it("puts no space between Chinese sentences", () => {
+    expect(chunkByTokens(long, 6000).join("")).toBe(long);
+  });
   it("cuts a long explainer narration at a sentence end", () => {
     const [slide] = tidyExplainerSlides([{ title: "题", narration: sentence.repeat(100) }]);
     expect(slide.narration.endsWith("。")).toBe(true);
