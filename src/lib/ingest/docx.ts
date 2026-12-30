@@ -9,6 +9,15 @@ function fileName(file: File | Blob): string | undefined {
 /* Extract raw text from a .docx via mammoth. mammoth import is lazy so this
    chunk only loads when a docx is actually ingested. */
 export async function ingestDocx(file: File | Blob): Promise<IngestResult> {
+  const result = await readDocx(file);
+  if (!result.text) {
+    const what = fileName(file) ? `"${fileName(file)}"` : "That Word file";
+    throw new Error(`${what} has no text that NitroAI can read. It may hold only pictures. Copy the words and paste the text instead.`);
+  }
+  return result;
+}
+
+async function readDocx(file: File | Blob): Promise<IngestResult> {
   try {
     const mammoth = await import("mammoth");
     const arrayBuffer = await file.arrayBuffer();
