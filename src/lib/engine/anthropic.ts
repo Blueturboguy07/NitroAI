@@ -27,10 +27,11 @@ const API_VERSION = "2023-06-01";
 // claude-2.x and claude-3.x id 404s with not_found_error) and are what this
 // file used to hardcode as its no-override "fast"/"strong" tier fallback,
 // which every generation call in src/lib/generation/index.ts (tier: "strong")
-// and every untiered call (tier undefined -> "fast") hits by default. Both
-// replacements below were live-verified with a real request before shipping.
+// and every untiered call (tier undefined -> "fast") hits by default.
+// Sonnet 4.5 followed on Nov 30 2026. Its place takes 4.6 at the same price:
+// Claude 5 models refuse the temperature and the forced tool that this file sends.
 const FALLBACK_MODEL_FAST = "claude-haiku-4-5-20251001";
-const FALLBACK_MODEL_STRONG = "claude-sonnet-4-5-20250929";
+const FALLBACK_MODEL_STRONG = "claude-sonnet-4-6";
 
 const UNSUPPORTED_MESSAGE =
   "Anthropic does not support this operation; use an OpenAI key or local models.";

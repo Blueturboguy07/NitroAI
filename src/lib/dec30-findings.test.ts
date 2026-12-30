@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { capTokens, chunkByTokens, estimateTokens } from "./generation/chunk";
 import { generatePodcastScript, tidyExplainerSlides } from "./generation/index";
 import { ingestDocx } from "./ingest/docx";
+import { AnthropicEngine } from "./engine/anthropic";
 import { LocalEngine } from "./engine/local";
 import type { Engine } from "./engine/types";
 import type { Note } from "./types";
@@ -72,4 +73,16 @@ describe("Chinese and Japanese texts", () => {
     const [slide] = tidyExplainerSlides([{ title: "题", narration: sentence.repeat(100) }]);
     expect(slide.narration.endsWith("。")).toBe(true);
   });
+});
+
+it("notes with an own Claude key do not ask for a model that Anthropic closed", async () => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const { model } = JSON.parse(String(init.body));
+    asked.push(model);
+    return new Response(JSON.stringify({ type: "error", error: { type: "not_found_error", message: `model: ${model}` } }), { status: 404 });
+  });
+  await expect(new AnthropicEngine("k").complete({ messages: [{ role: "user", content: "hi" }], tier: "strong", temperature: 0.4 })).rejects.toThrow();
+  // platform.claude.com/docs/en/about-claude/model-deprecations: retired are 3.x, Sonnet 4 and 4.5, Opus 4 and 4.1.
+  expect(asked[0]).not.toMatch(/claude-(3|sonnet-4(-5|-0|-20)|opus-4(-1|-0|-20))/);
 });
