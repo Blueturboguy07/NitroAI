@@ -8,8 +8,36 @@ import type { Provider } from "../types";
    paste one from their publikhq.com dashboard into the same field. */
 export const PUBLIK_KEY_FORMAT = /^pk_(live|test)_[a-z0-9]{12}_[a-z0-9]{32}$/;
 
-export function isOpenRouterKey(key: string): boolean {
-  return key.trim().startsWith("sk-or-");
+/* What people paste around a key: spaces, line ends, quotes and the "Bearer "
+   of a code sample. */
+export function cleanKey(raw: string): string {
+  const edge = /^[\s"'`\u201c\u201d\u2018\u2019]+|[\s"'`\u201c\u201d\u2018\u2019]+$/g;
+  return raw.replace(edge, "").replace(/^Bearer(\s+|$)/i, "").replace(edge, "");
+}
+
+/* Keys of services that NitroAI does not work with, by their first letters.
+   Google AI Studio makes "AQ." keys since 2026, "AIza" before. */
+const OTHER_SERVICES: ReadonlyArray<readonly [prefix: string, service: string]> = [
+  ["sk-or-", "OpenRouter"],
+  ["nvapi-", "NVIDIA"],
+  ["AIza", "Google Gemini"],
+  ["AQ.", "Google Gemini"],
+  ["gsk_", "Groq"],
+  ["xai-", "xAI"],
+  ["hf_", "Hugging Face"],
+  ["pplx-", "Perplexity"],
+];
+
+/* The sentence under the key field when the key cannot work, or null: for a
+   key that works, an empty field, and the first letters of a right key.
+   Bug report b1822f12: an NVIDIA key left "Get started" gray with no word. */
+export function keyProblem(raw: string, publikOffered: boolean): string | null {
+  const k = cleanKey(raw);
+  if (detectProvider(k) || ["sk-", "pk_live_", "pk_test_"].some((start) => start.startsWith(k))) return null;
+  if (/^pk_(live|test)_/.test(k)) return "This publik API key is not complete. Copy the whole key and paste it again.";
+  const other = OTHER_SERVICES.find(([prefix]) => k.startsWith(prefix));
+  const what = other ? `${other[1]} keys (${other[0]}) are not supported.` : "NitroAI does not know this key.";
+  return `${what} Use an OpenAI (sk-) or Anthropic (sk-ant-) key. No such key? Use ${publikOffered ? "publik API or Fully local" : "Fully local"}.`;
 }
 
 export function detectProvider(key: string): Provider | null {

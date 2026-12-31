@@ -25,9 +25,9 @@ export function supportsTask(engine: Engine, task: Task): boolean {
 
 export function unsupportedMessage(task: Task, provider?: Provider): string {
   if (provider === "publik") {
-    // publik API carries every line the app uses (chat at 50% of list; audio,
-    // voices and embeddings at cost). A capability can still be switched off
-    // per install by the gateway, and this is what the user then reads.
+    // publik API carries every line the app uses. A capability can still be
+    // switched off per install by the gateway, and this is what the user then
+    // reads.
     switch (task) {
       case "chat":
         return "publik API isn't carrying chat for this install right now. Use your own key or Local mode in Settings.";

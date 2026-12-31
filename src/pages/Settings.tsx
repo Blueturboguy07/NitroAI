@@ -15,8 +15,9 @@ import {
 import { useApp } from "../lib/app";
 import {
   clearApiKey,
+  cleanKey,
   detectProvider,
-  isOpenRouterKey,
+  keyProblem,
   loadApiKey,
   saveApiKey,
 } from "../lib/engine/keys";
@@ -74,7 +75,8 @@ export default function Settings() {
   const [pendingModel, setPendingModel] = useState<string | null>(null);
   /* publik first: Local and "My own key" sit below publik API, closed. */
   const [othersOpen, setOthersOpen] = useState(false);
-  const provider = detectProvider(key.trim());
+  const provider = detectProvider(cleanKey(key));
+  const problem = keyProblem(key, publikOffered);
   const activeModel = prefs.localModel || DEFAULT_CHAT_MODEL;
   /* The library backup needs publik API as the engine in use: it is paid
      from the publik balance and kept in the publik account. */
@@ -142,14 +144,9 @@ export default function Settings() {
     setStatus("saving");
     setMsg("");
     try {
-      const trimmed = key.trim();
+      const trimmed = cleanKey(key);
       const p = detectProvider(trimmed);
-      if (!p) {
-        if (isOpenRouterKey(trimmed)) {
-          throw new Error("OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-), Anthropic (sk-ant-) or publik API (pk_) key.");
-        }
-        throw new Error("Key must start with sk- (OpenAI), sk-ant- (Anthropic) or pk_ (publik API).");
-      }
+      if (!p) throw new Error("Key must start with sk- (OpenAI), sk-ant- (Anthropic) or pk_ (publik API).");
       await createEngine({ mode: "cloud", provider: p, apiKey: trimmed }).validate();
       await saveApiKey(trimmed);
       savePrefs({ ...prefs, mode: "cloud" });
@@ -179,6 +176,7 @@ export default function Settings() {
           </span>
         )}
       </div>
+      {problem && <p className="mt-2 text-xs font-semibold text-danger-ink">{problem}</p>}
       <div className="mt-3 flex items-center gap-3">
         <button
           onClick={saveKey}
@@ -204,7 +202,7 @@ export default function Settings() {
           </button>
         )}
       </div>
-      {status === "error" && (
+      {status === "error" && !problem && (
         <p className="mt-2 text-xs font-semibold text-danger-ink">{msg}</p>
       )}
       <p className="mt-2 text-xs text-ink-faint">

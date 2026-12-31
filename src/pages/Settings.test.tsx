@@ -145,7 +145,7 @@ describe("Settings — publik API", () => {
     await waitFor(() => expect(line).toHaveTextContent("$4.87 left · $0.13 used this week"));
     expect(screen.getByRole("button", { name: /^Pick a plan/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Manage plan/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/passed through at cost/)).toBeInTheDocument();
+    expect(screen.getByText("You pay publik's published price for each use, from your publik balance.")).toBeInTheDocument();
     expect(localStorage.getItem("nitroai.apikey")).toBe("sk-user-key-untouched");
   });
 
@@ -175,10 +175,25 @@ describe("Settings — publik API", () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("publik-why-it-costs")).toHaveTextContent(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.",
+      "The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.",
     );
     await user.click(toggle);
     expect(screen.queryByTestId("publik-why-it-costs")).not.toBeInTheDocument();
+  });
+
+  it("own key: a pasted key of another service is named under the field, before Save", async () => {
+    localStorage.setItem("nitroai.prefs", JSON.stringify({ mode: "cloud", onboarded: true, language: "English" }));
+    stubServer({ available: false, state: "unprovisioned", baseUrl: "/api/publik/v1" });
+    await renderSettings();
+    const user = userEvent.setup();
+    await user.click(await screen.findByPlaceholderText(/^sk-… \(OpenAI\)/));
+    await user.paste("AIzaSyA1b2C3d4E5f6");
+    const text = "Google Gemini keys (AIza) are not supported. Use an OpenAI (sk-) or Anthropic (sk-ant-) key. No such key? Use Fully local.";
+    expect(screen.getByText(text)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save & validate" }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/^Key must start with/)).not.toBeInTheDocument();
+    expect(localStorage.getItem("nitroai.apikey")).toBeNull();
   });
 
   it("contract §12.2: once claimed the button reads 'Manage plan' and opens the dashboard's API page", async () => {

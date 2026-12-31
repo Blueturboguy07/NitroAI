@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Cloud, Cpu, KeyRound, PenLine } from "lucide-react";
-import { detectProvider, isOpenRouterKey, saveApiKey } from "../lib/engine/keys";
+import { cleanKey, detectProvider, keyProblem, saveApiKey } from "../lib/engine/keys";
 import { getEnginePrefs } from "../lib/prefs";
 import { localSetupStatus } from "../lib/localSetup";
 import { fetchPublikStatus, fetchPublikWallet, openExternal, provisionPublik, publikUrl, type PublikStatus, type PublikWallet } from "../lib/publik";
@@ -58,9 +58,10 @@ export default function Onboarding() {
   /* The wallet of a computer that the Sign in with publik gate already
      linked: the card then shows the balance and Start, not "link" again. */
   const [linkedWallet, setLinkedWallet] = useState<PublikWallet | null>(null);
-  const provider = detectProvider(apiKey.trim());
+  const provider = detectProvider(cleanKey(apiKey));
   const ready = mode === "local" || (mode === "cloud" && provider !== null);
   const publikOffered = publik?.available === true;
+  const problem = keyProblem(apiKey, publikOffered);
 
   useEffect(() => {
     let alive = true;
@@ -140,7 +141,7 @@ export default function Onboarding() {
     if (!mode || busy) return;
     setBusy(true);
     if (mode === "cloud") {
-      await saveApiKey(apiKey.trim());
+      await saveApiKey(cleanKey(apiKey));
       enter("cloud");
       return;
     }
@@ -230,13 +231,7 @@ export default function Onboarding() {
           </span>
         )}
       </div>
-      {isOpenRouterKey(apiKey) && (
-        <p className="mt-2 text-xs font-semibold text-danger-ink">
-          {publikOffered
-            ? "OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-), Anthropic (sk-ant-) or publik API (pk_) key."
-            : "OpenRouter keys (sk-or-) are not supported. Use an OpenAI (sk-) or Anthropic (sk-ant-) key."}
-        </p>
-      )}
+      {problem && <p className="mt-2 text-xs font-semibold text-danger-ink">{problem}</p>}
       <p className="mt-2 text-xs text-ink-faint">
         Stored only on this computer. One key powers every feature.
       </p>
