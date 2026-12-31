@@ -12,7 +12,6 @@ import { AlertCircle, ExternalLink, X } from "lucide-react";
 import { useApp } from "../lib/app";
 import {
   clearCreditNotice,
-  dollars,
   getBalance,
   openExternal,
   publikUrl,
@@ -47,7 +46,7 @@ export function bannerFor(b: PublikBalance): Shown | null {
     if (url) {
       return {
         key: "low-starter",
-        message: `${cta.lowStarter(dollars(b.starterRemainingMicros!), dollars(b.starterMicros!))} ${whyItCosts}`,
+        message: `${cta.lowStarter} ${whyItCosts}`,
         url,
         label: cta.lowStarterLink,
       };

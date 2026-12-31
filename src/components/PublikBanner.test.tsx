@@ -66,7 +66,7 @@ describe("bannerFor()", () => {
     const { bannerFor } = await import("./PublikBanner");
     const low = bannerFor({ starterMicros: 250_000, starterRemainingMicros: 40_000, claimUrl: "https://publikhq.com/claim/X" });
     expect(low).toMatchObject({ key: "low-starter", url: "https://publikhq.com/claim/X", label: "Link this computer & pick a plan" });
-    expect(low!.message).toBe(`$0.04 of your $0.25 free use is left. Link this computer and pick a plan to keep going. ${WHY}`);
+    expect(low!.message).toBe(`Your free use is almost used up. Link this computer and pick a plan to keep going. ${WHY}`);
     expect(bannerFor({ starterMicros: 250_000, starterRemainingMicros: 60_000, claimUrl: "https://publikhq.com/claim/X" })).toBeNull();
     expect(bannerFor({ starterMicros: 250_000, starterRemainingMicros: 40_000, claimUrl: "https://publikhq.com/claim/X", claimState: "claimed" })).toBeNull();
     expect(bannerFor({ starterMicros: 250_000, starterRemainingMicros: 40_000 })).toBeNull();
@@ -111,7 +111,8 @@ describe("<PublikBanner />", () => {
     await waitFor(() => expect(getBalance().starterMicros).toBe(250_000));
     act(() => usageToBalance({ balanceMicros: 30_000, starterRemainingMicros: 30_000, claimState: "anonymous", streamed: false }));
     const banner = await screen.findByTestId("publik-banner");
-    expect(banner).toHaveTextContent("$0.03 of your $0.25 free use is left.");
+    expect(banner).toHaveTextContent("Your free use is almost used up.");
+    expect(banner.textContent).not.toMatch(/\$\d/);
     expect(banner.querySelectorAll("button:not([aria-label])")).toHaveLength(1);
     expect(banner.textContent).not.toMatch(/\bcredits\b|OpenAI API access/i);
     act(() => usageToBalance({ balanceMicros: 200_000, starterRemainingMicros: 200_000, claimState: "anonymous", streamed: false }));
