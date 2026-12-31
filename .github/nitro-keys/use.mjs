@@ -40,7 +40,8 @@ const outside = [];
 async function page({ status = OFFERED, prefs = null, key = null, w = 1280, h = 860, dark = true }) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? "dark" : "light" });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
-  await ctx.addInitScript(([p, k]) => { if (p && !localStorage.getItem("nitroai.prefs")) localStorage.setItem("nitroai.prefs", JSON.stringify(p)); if (k && !localStorage.getItem("nitroai.apikey")) localStorage.setItem("nitroai.apikey", k); }, [prefs, key]);
+  await ctx.addInitScript(([p, k]) => { localStorage.setItem("publik-feedback-step", "1"); // the one-time feedback step covers the page
+    if (p && !localStorage.getItem("nitroai.prefs")) localStorage.setItem("nitroai.prefs", JSON.stringify(p)); if (k && !localStorage.getItem("nitroai.apikey")) localStorage.setItem("nitroai.apikey", k); }, [prefs, key]);
   await ctx.route((u) => u.protocol.startsWith("http") && !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), (r) => {
     const u = new URL(r.request().url()); outside.push(r.request().method() + " " + u.host + u.pathname + " auth=" + JSON.stringify((r.request().headers().authorization ?? r.request().headers()["x-api-key"] ?? "")));
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
