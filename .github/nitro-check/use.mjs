@@ -11,8 +11,9 @@ const listen = (fn, port) => new Promise(r => { const s = http.createServer((q, 
 const publik = await listen((q, a) => { a.setHeader('content-type', 'application/json')
   if (q.url === '/api/v1/wallet') return a.end(JSON.stringify({ claim_state: 'claimed', claim_url: null, account: { handle: 'ci' }, plan: { kind: 'plan', label: 'CI' }, balance_micros: 0, top_up_url: '', linked_at: null }))
   a.writeHead(q.url.includes('telemetry') ? 204 : 404).end('{}') }, 0)
-const calls = []
-await listen((q, a, b) => { a.setHeader('access-control-allow-origin', '*'); a.setHeader('access-control-allow-headers', '*'); if (q.method === 'OPTIONS') return a.end(); if (b) calls.push(b)
+const calls = []; let gone = false
+const ai = await listen((q, a, b) => { a.setHeader('access-control-allow-origin', '*'); a.setHeader('access-control-allow-headers', '*'); if (q.method === 'OPTIONS') return a.end(); if (b) calls.push(b)
+  if (gone && calls.length > 2) { a.destroy(); ai.close(); ai.closeAllConnections(); return }
   a.end(JSON.stringify({ message: { content: '# Notes\n\n- A line.\n' }, done: true, done_reason: 'stop' }) + '\n') }, 11434)
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-')), win = process.platform === 'win32'
 const env = { ...process.env, PUBLIK_ORIGIN: `http://127.0.0.1:${publik.address().port}`, PUBLIK_API_KEY: 'pk_live_test_00000000', PUBLIK_UPDATES: '0', DO_NOT_TRACK: '1', LOCALAPPDATA: home, XDG_CONFIG_HOME: home, ...(win ? {} : { HOME: home }) }
@@ -25,6 +26,7 @@ async function start() {
 }
 let { app, page } = await start()
 say('version', await app.evaluate(({ app }) => app.getVersion() + ' packaged ' + app.isPackaged), page.url())
+await page.evaluate(() => localStorage.setItem('publik-feedback-step', '1'))
 await page.evaluate(() => localStorage.setItem('nitroai.prefs', JSON.stringify({ mode: 'local', onboarded: true, cloudModel: '', localModel: '', language: 'x', publikDisclosureAck: 0, libraryBackup: false })))
 const asked = []; page.on('response', r => /cmaps/.test(r.url()) && asked.push(r.status() + ' ' + r.url().split('/').pop()))
 async function upload(...files) {
@@ -46,4 +48,5 @@ for (const [f, words] of [['zh-gbk-simsun.pdf', '光合作用是植物把光能�
   await page.getByRole('button', { name: 'More', exact: true }).first().click(); await page.getByText('Export PDF').click(); await page.waitForTimeout(4000); check('PDF export', fs.existsSync(out + '/export.pdf') && fs.statSync(out + '/export.pdf').size > 3000)
   const at = page.url(); await page.waitForTimeout(1500); await app.close(); ({ app, page } = await start())
   await page.goto(new URL(new URL(at).pathname, page.url()).href); await page.waitForTimeout(1500); check('yellow box after a restart', /not complete\. "scan\.pdf" holds pictures/.test(await page.locator('main').first().innerText())) }
+{ const f = path.join(home, 'long.txt'); fs.writeFileSync(f, 'Water boils at sea level. '.repeat(20000)); gone = true; const r = await upload(f); const t = r.note ? await page.locator('main').first().innerText() : r.after.join(); check('Ollama gone in a long document', r.note && /Sections? \d+ .*missing: NitroAI can't reach Ollama/.test(t), t.replace(/\s+/g, ' ').slice(0, 260)) }
 await app.close().catch(() => {}); say(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0)
