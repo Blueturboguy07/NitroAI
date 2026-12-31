@@ -1,0 +1,39 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 262 >>
+stream
+BT /F1 14 Tf 50 780 Td 20 TL <b9e2bacfd7f7d3c3cac7d6b2ceefb0d1b9e2c4dcb1e4b3c9bbafd1a7c4dcb5c4b9fdb3cca1a3> Tj T* <d2b6c2cccce5cefccad5b9e2a3accbaeb7d6d7d3b1bbb7d6bde2a3acb7c5b3f6d1f5c6f8a1a3> Tj T* <415450bacd4e41445048bdf8c8eb43616c76696ed1adbbb7a1a3> Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type0 /BaseFont /SimSun /Encoding /GBK-EUC-H /DescendantFonts [6 0 R] >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /CIDFontType2 /BaseFont /SimSun /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /DW 1000 /FontDescriptor 7 0 R >>
+endobj
+7 0 obj
+<< /Type /FontDescriptor /FontName /SimSun /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000554 00000 n 
+0000000667 00000 n 
+0000000841 00000 n 
+trailer << /Size 8 /Root 1 0 R >>
+startxref
+1007
+%%EOF

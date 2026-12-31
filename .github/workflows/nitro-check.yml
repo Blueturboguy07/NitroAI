@@ -1,0 +1,47 @@
+name: nitro check (never merged)
+on:
+  push:
+    branches: ["check/nitro-pack"]
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: "1"
+  PUBLIK_UPDATES: "0"
+jobs:
+  pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, args: "--linux dir" }
+          - { os: windows-latest, args: "--win dir" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: What is in the package
+        shell: bash
+        run: |
+          A=$(ls -d release/*-unpacked/resources/app.asar); ls -l "$A"
+          npx asar list "$A" | tr '\\' '/' > list.txt
+          echo "character maps: $(grep -c '^/dist/cmaps/' list.txt)"; grep -c node_modules/pdfjs-dist/cmaps list.txt || true
+      - name: Playwright
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright-core --no-audit --no-fund
+      - name: Use the packaged app without a network (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb fonts-noto-cjk >/dev/null 2>&1 || true
+          sudo unshare -n bash -c "ip link set lo up; curl -s -m 5 https://example.com >/dev/null && echo 'NETWORK IS THERE' || echo 'no network, good'; sudo -u $USER env PATH=$PATH HOME=$HOME PW=$RUNNER_TEMP/pw DO_NOT_TRACK=1 PUBLIK_UPDATES=0 xvfb-run -a node .github/nitro-check/use.mjs release/linux-unpacked/nitroai"
+      - name: Use the packaged app (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: PW="$RUNNER_TEMP/pw" node .github/nitro-check/use.mjs release/win-unpacked/NitroAI.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "nitro-check-${{ runner.os }}", path: out/, retention-days: 3 }

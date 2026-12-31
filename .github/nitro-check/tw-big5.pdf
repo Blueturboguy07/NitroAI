@@ -1,0 +1,39 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 201 >>
+stream
+BT /F1 14 Tf 50 780 Td 20 TL <a5faa658a740a5ceac4fb4d3aaaba7e2a5faafe0c5dca6a8a4c6bec7afe0aabab94cb57ba143> Tj T* <b8adbaf1c5e9a76ca6aca5faa141a4f4a4c0a46cb351a4c0b8d1a141a9f1a558aef1aef0a143> Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type0 /BaseFont /MingLiU /Encoding /ETen-B5-H /DescendantFonts [6 0 R] >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MingLiU /CIDSystemInfo << /Registry (Adobe) /Ordering (CNS1) /Supplement 2 >> /DW 1000 /FontDescriptor 7 0 R >>
+endobj
+7 0 obj
+<< /Type /FontDescriptor /FontName /MingLiU /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000493 00000 n 
+0000000607 00000 n 
+0000000783 00000 n 
+trailer << /Size 8 /Root 1 0 R >>
+startxref
+950
+%%EOF

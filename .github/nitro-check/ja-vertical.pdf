@@ -1,0 +1,39 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 334 >>
+stream
+BT /F1 14 Tf 50 780 Td 20 TL <514954086210306f690d7269304c514930a830cd30eb30ae30fc309253165b6630a830cd30eb30ae30fc306b59093048308b904e7a0b306730593002> Tj T* <84497dd14f53306f51493092543853ce305730016c343092520689e33057306691787d203092653e51fa3059308b3002> Tj T* <30ab30eb30d330f356de8def3067306f00410054005030924f7f30463002> Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type0 /BaseFont /KozMinPro-Regular-Acro /Encoding /UniJIS-UTF16-V /DescendantFonts [6 0 R] >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /CIDFontType0 /BaseFont /KozMinPro-Regular-Acro /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /DW 1000 /FontDescriptor 7 0 R >>
+endobj
+7 0 obj
+<< /Type /FontDescriptor /FontName /KozMinPro-Regular-Acro /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000626 00000 n 
+0000000760 00000 n 
+0000000953 00000 n 
+trailer << /Size 8 /Root 1 0 R >>
+startxref
+1135
+%%EOF
