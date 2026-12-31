@@ -1,0 +1,49 @@
+name: nitro keys check (never merged)
+on:
+  push:
+    branches: ["check/nitro-keys"]
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: "1"
+  PUBLIK_UPDATES: "0"
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v0.2.21, path: before }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: All tests
+        if: always()
+        run: npx vitest run --exclude 'before/**' 2>&1 | tail -80
+        shell: bash -o pipefail {0}
+      - name: The new tests on the old code (must fail)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/old" && cp -a before "$RUNNER_TEMP/old/" && ln -s "$PWD/node_modules" "$RUNNER_TEMP/old/before/node_modules"
+          for f in src/lib/engine/keys.test.ts src/lib/copy.test.ts src/pages/Onboarding.test.tsx src/pages/Settings.test.tsx src/components/PublikBanner.test.tsx; do cp "$f" "$RUNNER_TEMP/old/before/$f"; done
+          cd "$RUNNER_TEMP/old/before" && npx vitest run src/lib/engine/keys.test.ts src/lib/copy.test.ts src/pages/Onboarding.test.tsx src/pages/Settings.test.tsx src/components/PublikBanner.test.tsx 2>&1 | grep -E "✓|×|FAIL|Tests|Test Files" | sort -u | head -60 || true
+      - name: Build both
+        if: always()
+        run: |
+          npx vite build 2>&1 | tail -3
+          ln -sfn "$PWD/node_modules" before/node_modules
+          (cd before && npx vite build 2>&1 | tail -3)
+      - name: Use both in a browser
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright-core --no-audit --no-fund >/dev/null)
+          export PW="$RUNNER_TEMP/pw" HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          node .github/nitro-keys/use.mjs before "$PWD/before"
+          node .github/nitro-keys/use.mjs after "$PWD"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nitro-keys, path: out/, retention-days: 3 }
