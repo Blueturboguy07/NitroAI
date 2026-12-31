@@ -141,6 +141,7 @@ export default function Settings() {
   }
 
   async function saveKey() {
+    if (problem) return; // the sentence under the field already says why
     setStatus("saving");
     setMsg("");
     try {
