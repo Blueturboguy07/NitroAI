@@ -1,4 +1,5 @@
 import type { IngestResult } from "./index";
+import { readUpload } from "./fileTypes";
 import { titleFromFilename } from "./text";
 
 function fileName(file: File | Blob): string | undefined {
@@ -12,15 +13,15 @@ export async function ingestDocx(file: File | Blob): Promise<IngestResult> {
   const result = await readDocx(file);
   if (!result.text) {
     const what = fileName(file) ? `"${fileName(file)}"` : "That Word file";
-    throw new Error(`${what} has no text that NitroAI can read. It may hold only pictures. Copy the words and paste the text instead.`);
+    throw new Error(`${what} has no text that NitroAI can read. It may hold only pictures. Copy the words and paste the text into a Blank document.`);
   }
   return result;
 }
 
 async function readDocx(file: File | Blob): Promise<IngestResult> {
+  const arrayBuffer = await readUpload(fileName(file), file.arrayBuffer());
   try {
     const mammoth = await import("mammoth");
-    const arrayBuffer = await file.arrayBuffer();
     const result = await mammoth.extractRawText({ arrayBuffer });
     const text = result.value.trim();
     const name = fileName(file);

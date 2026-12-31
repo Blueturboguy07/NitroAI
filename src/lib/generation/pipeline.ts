@@ -11,6 +11,7 @@ import { uuid, now } from "../ids";
 import { ingest, type IngestInput } from "../ingest";
 import { cutTitle } from "../ingest/text";
 import { discardLecture } from "../ingest/lecture";
+import { markdownToBlocks } from "../markdown";
 import { generateNoteBody, generateTitle } from "./index";
 import { getEnginePrefs } from "../prefs";
 
@@ -79,6 +80,9 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
      video title for a link, the first line for pasted text. The note's title
      falls back to the first one when the AI title fails or is cut. */
   const sourceTitles: string[] = [];
+  /* Why a source is not in the note: said at the top of the note, because the
+     job window closes at the end. */
+  const missing: string[] = [];
   let anyOk = false;
   for (let i = 0; i < inputs.length; i++) {
     const file = job.files![i];
@@ -108,7 +112,7 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
         text = tr.text;
       }
       if (!text.trim() && inputs[i].kind !== "blank") {
-        throw new Error("No readable content found.");
+        throw new Error(`NitroAI found no words in "${file.name}", so it can't make notes from it. Check that it holds the text you want, then try again.`);
       }
       texts.push(text);
       if (res.meta) metas.push(res.meta);
@@ -122,6 +126,7 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
         err instanceof EngineError || err instanceof Error
           ? err.message
           : "Failed to process.";
+      missing.push(file.error.includes(file.name) ? file.error : `"${file.name}": ${file.error}`);
     }
     await emit({ progress: (i + 1) / (inputs.length + 1) });
   }
@@ -156,6 +161,8 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
       throw err;
     }
   }
+
+  if (missing.length) blocks = [...markdownToBlocks(`> [!warning] This note is not complete. ${missing.join(" ")}`), ...blocks];
 
   // 3. Title.
   await emit({ stage: "title", message: "Naming the note…", progress: 0.92 });

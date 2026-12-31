@@ -1,5 +1,5 @@
 import type { IngestResult } from "./index";
-import { MAX_TEXT_FILE_BYTES, checkDocument, textTooLargeMessage } from "./fileTypes";
+import { MAX_TEXT_FILE_BYTES, checkDocument, readUpload, textTooLargeMessage } from "./fileTypes";
 
 export { decodeText } from "./fileTypes";
 
@@ -49,13 +49,7 @@ export async function ingestTextFile(file: File | Blob, filename?: string): Prom
   const name = fileName(file) ?? filename;
   // Refuse before the whole file is read into memory.
   if (file.size > MAX_TEXT_FILE_BYTES) throw new Error(textTooLargeMessage(name, file.size));
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await file.arrayBuffer());
-  } catch (err) {
-    console.warn("NitroAI: text file read failed", err);
-    throw new Error(`NitroAI couldn't open ${name ? `"${name}"` : "that file"}. Check that the file is still there, then try again.`);
-  }
+  const bytes = new Uint8Array(await readUpload(name, file.arrayBuffer()));
   const checked = checkDocument(name, "text", bytes.length, bytes);
   if (checked.problem !== null) throw new Error(checked.problem);
   const text = (checked.text ?? "").trim();

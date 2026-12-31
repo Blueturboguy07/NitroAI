@@ -1,4 +1,5 @@
 import type { IngestResult } from "./index";
+import { readUpload } from "./fileTypes";
 import { titleFromFilename } from "./text";
 
 function fileName(file: File | Blob): string | undefined {
@@ -8,9 +9,14 @@ function fileName(file: File | Blob): string | undefined {
 /* A scan: the pages are pictures. The app has no OCR, so say what to do. */
 class NoTextError extends Error {
   constructor(what: string) {
-    super(`${what} holds pictures of its pages and no text, so NitroAI cannot read it. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text instead.`);
+    super(`${what} holds pictures of its pages and no text, so NitroAI cannot read it. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text into a Blank document.`);
   }
 }
+
+/* The character maps of the PDF reader (vite.config.ts puts them into the
+   build). Many Chinese, Japanese and Korean PDFs do not carry their fonts;
+   without the maps such a page has no text and looked like a scan. */
+const CHARACTER_MAPS = import.meta.env.DEV ? "/node_modules/pdfjs-dist/cmaps/" : "/cmaps/";
 
 /* Extract text from every page of a PDF via pdfjs-dist. Browser-only — the
    library relies on DOM globals (DOMMatrix, etc.) that don't exist under
@@ -21,6 +27,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     throw new Error("PDF extraction is only supported in the browser.");
   }
 
+  const data = await readUpload(fileName(file), file.arrayBuffer());
   try {
     const [pdfjs, workerUrl] = await Promise.all([
       import("pdfjs-dist"),
@@ -29,8 +36,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     ]);
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-    const data = await file.arrayBuffer();
-    const loadingTask = pdfjs.getDocument({ data });
+    const loadingTask = pdfjs.getDocument({ data, cMapUrl: CHARACTER_MAPS });
     const doc = await loadingTask.promise;
 
     const pages: string[] = [];
@@ -60,7 +66,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     console.warn("NitroAI: PDF reader failed", err);
     const what = fileName(file) ? `"${fileName(file)}"` : "that PDF";
     if (err instanceof Error && err.name === "PasswordException") {
-      throw new Error(`${what} is protected with a password. Remove the password, then upload it again.`);
+      throw new Error(`${what} is protected with a password. Open it with the password, choose Print > Save as PDF, then upload the new PDF.`);
     }
     throw new Error(`NitroAI couldn't read the text in ${what}. The file may be damaged. Open it and save it as PDF again, then upload that.`);
   }

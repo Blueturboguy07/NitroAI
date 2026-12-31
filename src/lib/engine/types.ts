@@ -194,6 +194,30 @@ export function incompleteError(partialText: string, finishReason: string, upstr
   });
 }
 
+/* No answer at all from a cloud service. User-initiated cancellation should
+   surface as a native AbortError, not get reinterpreted as a network failure. */
+export function unreachableError(err: unknown, service: string): EngineError {
+  if (err instanceof Error && err.name === "AbortError") throw err;
+  return new EngineError(`NitroAI can't reach ${service}. Check your internet connection, then try again.`, "network");
+}
+
+/* The next part of a streamed answer. A connection that drops (Ollama quit,
+   the internet went away) is an answer that is not finished, with the text so
+   far; the browser's own words ("network error") never reach the user. */
+export async function readPart(reader: ReadableStreamDefaultReader<Uint8Array>, soFar: string): Promise<ReadableStreamReadResult<Uint8Array>> {
+  return wholeAnswer(reader.read(), soFar);
+}
+
+/* The same for an answer that comes in one piece. */
+export async function wholeAnswer<T>(answer: Promise<T>, soFar = ""): Promise<T> {
+  try {
+    return await answer;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw err;
+    throw incompleteError(soFar, "none");
+  }
+}
+
 /* "content_filter" (OpenAI dialect), "refusal" (Anthropic), "safety" /
    "recitation" / "prohibited_content" (Gemini through OpenRouter). */
 export function isFilterReason(reason: string | undefined): boolean {

@@ -22,7 +22,7 @@ import type {
   TranscriptSegment,
   TtsOptions,
 } from "./types";
-import { EngineError, cappedToFrom, incompleteError, truncatedError } from "./types";
+import { EngineError, cappedToFrom, incompleteError, readPart, truncatedError, unreachableError, wholeAnswer } from "./types";
 import { stripRefusal } from "./refusal";
 import { UNREADABLE_AUDIO_MESSAGE } from "../ingest/fileTypes";
 import { unsupportedMessage, type Task } from "./router";
@@ -113,7 +113,7 @@ export class OpenAIEngine implements Engine {
     let streamError: string | null = null;
 
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readPart(reader, full);
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -157,7 +157,7 @@ export class OpenAIEngine implements Engine {
       },
     }, opts.signal);
 
-    const json = await res.json();
+    const json = await wholeAnswer(res.json());
     const choice = json.choices?.[0];
     const content = choice?.message?.content;
     // A cut-off JSON answer is not parseable; say what happened instead of
@@ -217,7 +217,7 @@ export class OpenAIEngine implements Engine {
           signal,
         });
       } catch (err) {
-        throw toNetworkError(err);
+        throw unreachableError(err, this.label());
       }
       if (!res.ok) {
         const err = await this.mapError(res);
@@ -304,7 +304,7 @@ export class OpenAIEngine implements Engine {
     try {
       res = await fetch(`${this.baseUrl}/models`, { method: "GET", headers: this.headers() });
     } catch (err) {
-      throw toNetworkError(err);
+      throw unreachableError(err, this.label());
     }
     if (res.status === 401) {
       if (this.provider === "publik") throw await this.mapError(res);
@@ -395,7 +395,7 @@ export class OpenAIEngine implements Engine {
         signal,
       });
     } catch (err) {
-      throw toNetworkError(err);
+      throw unreachableError(err, this.label());
     }
     if (!res.ok) throw await this.mapError(res);
     this.readUsage(res, streamed);
@@ -414,14 +414,6 @@ function buildMessages(opts: CompletionOptions): Array<{ role: string; content: 
     out.push({ role: m.role, content: m.content });
   }
   return out;
-}
-
-/* User-initiated cancellation should surface as a native AbortError, not get
-   reinterpreted as a network failure. */
-function toNetworkError(err: unknown): EngineError {
-  if (err instanceof Error && err.name === "AbortError") throw err;
-  const message = err instanceof Error ? err.message : "Network request failed.";
-  return new EngineError(message, "network");
 }
 
 interface ApiErrorBody {

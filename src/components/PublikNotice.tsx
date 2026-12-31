@@ -39,7 +39,7 @@ export function ErrorNotice({ err, compact = false }: { err: ShownError | null; 
       }
     >
       {!compact && <AlertCircle className="size-4 shrink-0" />}
-      <span className="min-w-0 flex-1">{err.message}</span>
+      <span className="min-w-0 flex-1 break-words">{err.message}</span>
       {err.action && (
         <button
           type="button"

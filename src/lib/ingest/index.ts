@@ -8,7 +8,7 @@ import { ingestYoutube } from "./youtube";
 import { ingestLectureTrim, type TrimHooks } from "./lecture";
 import { ingestPdf } from "./pdf";
 import { ingestDocx } from "./docx";
-import { audioBlobProblem, checkDocument, documentKind, readSample, refusedFileMessage, type DocumentKind } from "./fileTypes";
+import { audioBlobProblem, checkDocument, documentKind, readSample, readUpload, refusedFileMessage, type DocumentKind } from "./fileTypes";
 
 export interface IngestInput {
   kind: SourceKind;
@@ -38,7 +38,7 @@ function nameOf(input: IngestInput): string | undefined {
 /* The shared check (fileTypes.checkDocument) for a PDF or Word upload: the
    bytes must be what the name says, before the reader library runs. */
 async function assertDocument(file: File | Blob, name: string | undefined, kind: DocumentKind): Promise<void> {
-  const { problem } = checkDocument(name, kind, file.size, await readSample(file, kind));
+  const { problem } = checkDocument(name, kind, file.size, await readUpload(name, readSample(file, kind)));
   if (problem !== null) throw new Error(problem);
 }
 
