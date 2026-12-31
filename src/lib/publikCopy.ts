@@ -60,10 +60,10 @@ export const cta = {
   pickPlanLabel: "Pick a plan",
   managePlanLabel: "Manage plan",
   whyLabel: "Why it costs money",
-  /* Low starter banner: "<left> of your <total> free use is left." Only an
+  /* Low starter banner. No amounts (owner, Dec 31 2026). Only an
      install minted before migration 0059 still has an unlinked starter; a new
      one starts at $0.00, so starterIsLow() never fires for it. */
-  lowStarter: (left: string, total: string) => `${left} of your ${total} free use is left. Link this computer and pick a plan to keep going.`,
+  lowStarter: "Your free use is almost used up. Link this computer and pick a plan to keep going.",
   lowStarterLink: "Link this computer & pick a plan",
   dismissLabel: "Dismiss",
 };
