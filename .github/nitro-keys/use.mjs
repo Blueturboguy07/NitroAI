@@ -111,6 +111,7 @@ for (const [n, status] of Object.entries({ publik: READY, nopublik: NONE })) {
     await q.getByRole("button", { name: "Save & validate" }).click(); await q.waitForTimeout(500); say(`${n} ${k}, after Save`, await seen(q));
     console.log(`     stored ${JSON.stringify(await q.evaluate(() => localStorage.getItem("nitroai.apikey")))} calls ${outside.join(", ") || "none"}`);
   }
+  await q.waitForTimeout(2800); // "Saved" of the case before goes away
   await paste(q, CASES.NVIDIA); await field(q).scrollIntoViewIfNeeded(); await q.waitForTimeout(200); await shot(q, `settings-key-${n}`); await q.context().close();
 }
 console.log("=== Settings, publik API in use");
