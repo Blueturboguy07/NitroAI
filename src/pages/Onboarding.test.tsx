@@ -69,7 +69,7 @@ afterEach(() => {
 
 const READY = { available: true, state: "ready", baseUrl: "/api/publik/v1", models: { fast: "publik-fast", balanced: "publik-balanced" } };
 const WHY =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
+  "The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
 
 describe("Onboarding — first-run card after the mint (contract §12)", () => {
   it("one press: Continue mints AND opens the reply's claim_url; the card shows the balance, the justification and 'Open the link page again'", async () => {
@@ -102,8 +102,8 @@ describe("Onboarding — first-run card after the mint (contract §12)", () => {
     expect(screen.getByTestId("publik-link-opened")).toHaveTextContent('publikhq.com is open in your browser. Press "Link this computer" there.');
     const primary = screen.getByRole("button", { name: /^Open the link page again/ });
     expect(primaryButtons(card)).toEqual([primary]);
-    expect(card.textContent!.indexOf("$0.00 · link this computer")).toBeLessThan(card.textContent!.indexOf("A provider charges"));
-    expect(card.textContent!.indexOf("A provider charges")).toBeLessThan(card.textContent!.indexOf("Open the link page again"));
+    expect(card.textContent!.indexOf("$0.00 · link this computer")).toBeLessThan(card.textContent!.indexOf("The AI in NitroAI costs money"));
+    expect(card.textContent!.indexOf("The AI in NitroAI costs money")).toBeLessThan(card.textContent!.indexOf("Open the link page again"));
     // Copy rule (contract §1): dollars, never "credits", never "OpenAI API access".
     expect(card.textContent).not.toMatch(/\bcredits\b|OpenAI API access|ChatGPT credits/i);
 
@@ -210,7 +210,7 @@ describe("Onboarding — publik API default", () => {
     expect(await screen.findByRole("heading", { name: "NitroAI uses publik API" })).toBeInTheDocument();
     const cont = screen.getByRole("button", { name: "Continue with publik API" });
     expect(primaryButtons()).toEqual([cont]);
-    expect(screen.getByText(/priced per use at 50% of the model's published list price/)).toBeInTheDocument();
+    expect(screen.getByText(/publik's published price pays for the model/)).toBeInTheDocument();
     expect(screen.getByText(/never trains on them/)).toBeInTheDocument();
     // Own key and Local are below, closed: no key field, no cards, no second button next to Continue.
     const others = screen.getByRole("button", { name: "Other ways to run NitroAI: your own key, or fully local" });
@@ -256,6 +256,27 @@ describe("Onboarding — publik API default", () => {
     await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-my-own"));
     expect(JSON.parse(localStorage.getItem("nitroai.prefs")!)).toMatchObject({ mode: "cloud", onboarded: true });
     expect(calls.filter((c) => c.url === "/api/publik/provision")).toHaveLength(0);
+  });
+
+  /* Bug report b1822f12 (0.2.20): a pasted NVIDIA key left "Get started" gray
+     and no word said why. */
+  it("a pasted key of another service: the page names it, and says which keys work", async () => {
+    stubServer({ available: true, state: "unprovisioned", baseUrl: "/api/publik/v1" });
+    await renderOnboarding();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Other ways to run NitroAI: your own key, or fully local" }));
+    await user.click(screen.getByRole("button", { name: /^Use my own key Use your OpenAI/ }));
+    const input = await screen.findByPlaceholderText("sk-... or sk-ant-...");
+    expect(screen.queryByText(/No such key\?/)).not.toBeInTheDocument();
+    await user.click(input);
+    await user.paste("nvapi-a1B2c3D4e5F6g7H8");
+    expect(screen.getByText("NVIDIA keys (nvapi-) are not supported. Use an OpenAI (sk-) or Anthropic (sk-ant-) key. No such key? Use publik API or Fully local.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeDisabled();
+    await user.clear(input);
+    await user.paste('"sk-my-own"\n');
+    expect(screen.queryByText(/No such key\?/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-my-own"));
   });
 
   it("a failed mint keeps the user on the page with an explanation and no prefs written", async () => {

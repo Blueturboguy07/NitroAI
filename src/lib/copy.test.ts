@@ -6,6 +6,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { disclosure, whyItCosts } from "./publikCopy";
+
+/* whyItCostsSentence("NitroAI") of the site's lib/publik-api/why-it-costs.ts. */
+const AI_COSTS =
+  "The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer.";
 
 const root = path.resolve(__dirname, "..", "..");
 
@@ -38,7 +43,7 @@ describe("publik copy rule", () => {
     }
   });
 
-  it("publik-facing copy states the rate, never an hourly or per-token figure, never a hardcoded starter amount, never 'credits' as a unit", () => {
+  it("publik-facing copy never states an hourly or per-token figure, never a hardcoded starter amount, never 'credits' as a unit", () => {
     for (const f of publikFacing) {
       const text = fs.readFileSync(f, "utf8");
       expect(text, f).not.toMatch(/\$\d[\d.]*\s*(per|an|a|\/)\s*hour/i);
@@ -51,16 +56,24 @@ describe("publik copy rule", () => {
 
   it("the disclosure carries the contract sentences", () => {
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
-    expect(text).toContain("priced per use at 50% of the model's published list price");
-    expect(text).toContain("Most people spend under $2 a month");
     expect(text).toContain("never trains on them");
-    expect(text).toContain("at cost");
+    expect(disclosure.cost).toContain(AI_COSTS);
+    expect(disclosure.cost).toContain("You can also use your own key.");
+  });
+
+  /* Dec 30 2026: publik sells every model above its list price. The app still
+     said "50% of the list price", "at cost" and "under $2 a month". */
+  it("no text names a part of a list price, 'at cost' or an amount of use a month", () => {
+    for (const f of [...publikFacing, path.join(root, "README.md")]) {
+      const text = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      expect(text, f).not.toMatch(/list price|50%|\bat cost\b|passed through|\$\d+ a month/i);
+    }
   });
 
   it("contract §12: the one justification sentence and the plan CTA live in publikCopy.ts and nowhere invents a pricing claim", () => {
     const text = fs.readFileSync(path.join(root, "src/lib/publikCopy.ts"), "utf8");
-    expect(text).toContain(
-      "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.",
+    expect(whyItCosts).toBe(
+      `${AI_COSTS} Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.`,
     );
     expect(text).toContain('"Link this computer & pick a plan"');
     expect(text).toContain('"Pick a plan"');
@@ -69,11 +82,10 @@ describe("publik copy rule", () => {
     expect(text).toContain("https://publikhq.com/dashboard/api");
     // The justification is written once; the components render it, never restate it.
     for (const f of publikFacing.filter((f) => !f.endsWith("publikCopy.ts"))) {
-      expect(fs.readFileSync(f, "utf8"), f).not.toMatch(/half the provider's list price/);
+      expect(fs.readFileSync(f, "utf8"), f).not.toMatch(/publik's published price pays for the model/);
     }
     // No provider is named in the justification (contract §12.5).
-    const why = text.match(/export const whyItCosts =\s*"([^"]+)"/)?.[1] ?? "";
-    expect(why).not.toMatch(/OpenAI|Anthropic|Google|Gemini|GPT|Claude/);
+    expect(whyItCosts).not.toMatch(/OpenAI|Anthropic|Google|Gemini|GPT|Claude/);
   });
 
   it("no link starter since Nov 15 2026: no text promises $0.05, $0.25, a first credit or free use with no card; only the 7-day free trial is named", () => {

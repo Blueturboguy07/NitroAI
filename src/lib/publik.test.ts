@@ -56,7 +56,7 @@ describe("publik helpers", () => {
 
   it("describeError(): a 402 renders the gateway's own message (contract §12.3) plus its one link; local copy only without a message", () => {
     const serverMsg =
-      "Not enough publik credit for this request. The model behind this app is billed per use by its provider; publik passes that on at half the list price and nothing is charged behind your back. Link this computer and pick a plan at the link below, or use your own key.";
+      "Your publik balance is too low for this request. Link this device to your publik account at the link below and start the 7-day free trial, or use your own key.";
     const anon = describeError(new EngineError(serverMsg, "credit", { topUpUrl: "https://publikhq.com/claim/X", claimState: "anonymous" }));
     expect(anon.message).toBe(serverMsg);
     expect(anon.action).toEqual({ label: "Link this computer & pick a plan", url: "https://publikhq.com/claim/X" });

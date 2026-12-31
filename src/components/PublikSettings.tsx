@@ -258,7 +258,7 @@ export default function PublikSettings({
       {caps && (
         <p className="mt-2 text-xs text-ink-faint">
           Chat, notes, flashcards, quizzes: {caps.chat ? "on" : "off"}. Audio transcription:{" "}
-          {caps.transcription ? "on" : "off"}. Podcast voices: {caps.tts ? "on" : "off"}. {copy.atCost}
+          {caps.transcription ? "on" : "off"}. Podcast voices: {caps.tts ? "on" : "off"}.
         </p>
       )}
 

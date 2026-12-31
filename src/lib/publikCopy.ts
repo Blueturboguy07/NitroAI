@@ -1,6 +1,7 @@
 /* Every publik-facing string in one place (R21 §4 copy, contract §1 copy
    rule). Rules: the provider is always "publik API"; dollars, never tokens,
-   never a made-up unit; the rate is stated, never an hourly figure; a
+   never a made-up unit; the price is "publik's published price", with no
+   number, no "at cost" and no amount of use a month (Dec 30 2026); a
    starter amount the mint reply carries is rendered from the server, never
    hardcoded. No text promises use that needs no card: the only free offer
    named is the 7-day free trial, which needs a card. */
@@ -12,12 +13,17 @@ export const PUBLIK_TERMS_URL = "https://publikhq.com/terms#api";
 export const PUBLIK_PRICING_URL = "https://publikhq.com/developers#plans";
 export const PUBLIK_DASHBOARD_URL = "https://publikhq.com/dashboard/api";
 
-/* The ONE justification for charging (contract §12; the site's
-   lib/publik-api/why-it-costs.ts holds the same argument). Every surface that
+/* whyItCostsSentence("NitroAI") of the site's lib/publik-api/why-it-costs.ts,
+   word for word. */
+const AI_COSTS =
+  "The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer.";
+
+/* The ONE justification for charging (contract §12). Every surface that
    mentions money — the first-run card, the settings card, the low-balance
    banner — renders this sentence and nothing invented. */
 export const whyItCosts =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
+  AI_COSTS +
+  " Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
 
 /* publik API policy. Nov 15 2026: there is no link starter any more (the
    old "free use once you link" amount was false from then on; blind test r2,
@@ -81,7 +87,7 @@ export const disclosure = {
     "NitroAI needs an AI model to work. By default it runs on publik API, so you don't need a key of your own.",
   costHeading: "Cost.",
   cost:
-    `Every request is priced per use at 50% of the model's published list price, from your publik balance. A new computer starts at $0.00. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. Most people spend under $2 a month. Settings shows your balance and the cost of the last request; publikhq.com shows every charge.`,
+    `${AI_COSTS} You pay from your publik balance. A new computer starts at $0.00. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. Settings shows your balance and the cost of the last request; publikhq.com shows your recent use.`,
   dataHeading: "Where your prompts go.",
   data:
     "Your prompts go through publik's servers to a shared model account. publik does not keep your prompts after the reply and never trains on them; the model provider may retain them briefly for abuse monitoring. You can switch to your own key at any time in Settings.",
@@ -115,8 +121,7 @@ export const settings = {
   engineIntroNone: "Set up publik API to run NitroAI with no key of your own. You pay per use from your publik balance.",
   readyTitle: "publik API is set up on this computer",
   useLabel: "Use publik API",
-  rate: "Every request is priced per use at 50% of the model's published list price. Most people spend under $2 a month.",
-  atCost: "Audio transcription, podcast voices and embeddings are passed through at cost.",
+  rate: "You pay publik's published price for each use, from your publik balance.",
   data: "Your prompts go through publik's servers to a shared model account. publik does not keep your prompts after the reply and never trains on them.",
   addPlanLabel: "Add a plan or pack",
   pricingLabel: "How pricing works",
