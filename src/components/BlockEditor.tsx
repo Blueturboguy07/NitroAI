@@ -324,7 +324,7 @@ function Row({
       return (
         <div onClick={onEdit} className="flex cursor-text gap-3 rounded-xl bg-callout-bg px-4 py-3.5">
           <span className="text-lg leading-6">{block.emoji ?? "📌"}</span>
-          <div className="flex-1 text-callout-ink">{inner}</div>
+          <div className="min-w-0 flex-1 break-words text-callout-ink">{inner}</div>
         </div>
       );
     case "code":

@@ -9,7 +9,7 @@ function fileName(file: File | Blob): string | undefined {
 /* A scan: the pages are pictures. The app has no OCR, so say what to do. */
 class NoTextError extends Error {
   constructor(what: string) {
-    super(`${what} holds pictures of its pages and no text, so NitroAI cannot read it. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text instead.`);
+    super(`${what} holds pictures of its pages and no text, so NitroAI cannot read it. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text into a Blank document.`);
   }
 }
 
@@ -66,7 +66,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     console.warn("NitroAI: PDF reader failed", err);
     const what = fileName(file) ? `"${fileName(file)}"` : "that PDF";
     if (err instanceof Error && err.name === "PasswordException") {
-      throw new Error(`${what} is protected with a password. Remove the password, then upload it again.`);
+      throw new Error(`${what} is protected with a password. Open it with the password, choose Print > Save as PDF, then upload the new PDF.`);
     }
     throw new Error(`NitroAI couldn't read the text in ${what}. The file may be damaged. Open it and save it as PDF again, then upload that.`);
   }

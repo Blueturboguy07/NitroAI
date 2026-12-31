@@ -13,7 +13,7 @@ export async function ingestDocx(file: File | Blob): Promise<IngestResult> {
   const result = await readDocx(file);
   if (!result.text) {
     const what = fileName(file) ? `"${fileName(file)}"` : "That Word file";
-    throw new Error(`${what} has no text that NitroAI can read. It may hold only pictures. Copy the words and paste the text instead.`);
+    throw new Error(`${what} has no text that NitroAI can read. It may hold only pictures. Copy the words and paste the text into a Blank document.`);
   }
   return result;
 }

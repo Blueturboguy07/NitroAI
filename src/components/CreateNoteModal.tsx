@@ -224,7 +224,7 @@ function Refused({ messages }: { messages: string[] }) {
       className="mt-3 flex items-start gap-2 rounded-xl border border-danger-ink/30 bg-danger-soft px-3.5 py-3 text-xs font-semibold text-danger-ink"
     >
       <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-      <span className="flex flex-col gap-1">
+      <span className="flex min-w-0 flex-col gap-1 break-words">
         {messages.map((m, i) => (
           <span key={i}>{m}</span>
         ))}

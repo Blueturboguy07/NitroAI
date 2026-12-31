@@ -98,7 +98,7 @@ describe("D2 — Local (Ollama) quiz and flashcards at the length limit", () => 
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: { content: "{not json" }, done: true, done_reason: "stop" }), { status: 200 })));
     const err = (await new LocalEngine().structured({ messages: [{ role: "user", content: "x" }], schema: {}, schemaName: "quiz" }).catch((e) => e)) as EngineError;
     expect(err).toBeInstanceOf(EngineError);
-    expect(err.message).toBe("The local model returned an answer that is not complete JSON. Try again.");
+    expect(err.message).toMatch(/not complete JSON\), so nothing was saved\. Try again\..*choose a larger model/);
   });
 });
 
