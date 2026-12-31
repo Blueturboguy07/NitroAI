@@ -23,6 +23,8 @@ const LENGTHS: { key: Length; label: string }[] = [
   { key: "long", label: "Long" },
 ];
 
+const why = (e: unknown): string => (e instanceof Error && e.message ? ` (${e.message})` : "");
+
 /* Best-effort revoke — object URLs from a stale/superseded podcast are no
    longer reachable from state, so leaking them just wastes memory, never
    crashes; swallow any error. */
@@ -90,7 +92,7 @@ export default function PodcastPanel({ note }: { note: Note }) {
       setScriptError(
         e instanceof EngineError
           ? describeError(e)
-          : { message: "Something went wrong writing the script. Please try again.", action: null },
+          : { message: `Something went wrong writing the script${why(e)}. Please try again.`, action: null },
       );
     } finally {
       setGenerating(false);
@@ -114,7 +116,7 @@ export default function PodcastPanel({ note }: { note: Note }) {
       setAudioError(
         e instanceof EngineError
           ? describeError(e)
-          : { message: "Something went wrong recording the audio. Please try again.", action: null },
+          : { message: `Something went wrong recording the audio${why(e)}. Please try again.`, action: null },
       );
     } finally {
       setAudioGenerating(false);

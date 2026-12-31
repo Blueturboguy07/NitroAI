@@ -16,7 +16,7 @@ import type {
   TranscriptResult,
   TtsOptions,
 } from "./types";
-import { EngineError, incompleteError, truncatedError } from "./types";
+import { EngineError, incompleteError, readPart, truncatedError, wholeAnswer } from "./types";
 
 const DEFAULT_BASE_URL = "http://localhost:11434";
 /* qwen2.5:3b — a ~1.9 GB download that runs on modest laptops and is
@@ -72,7 +72,7 @@ export class LocalEngine implements Engine {
     let refusal = "";
 
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readPart(reader, full);
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -125,7 +125,7 @@ export class LocalEngine implements Engine {
       options: buildOptions(opts, messages),
     }, opts.signal);
 
-    const json = await res.json();
+    const json = await wholeAnswer(res.json());
     const content: string | undefined = json.message?.content;
     /* num_predict reached: the JSON is cut and cannot be parsed. Say so the
        same way the cloud engines do (generation turns it into "The AI
@@ -141,7 +141,7 @@ export class LocalEngine implements Engine {
     try {
       return JSON.parse(content) as T;
     } catch {
-      throw new EngineError("The local model returned an answer that is not complete JSON. Try again.", "unknown");
+      throw new EngineError("The local AI model gave an answer that NitroAI cannot use (it is not complete JSON), so nothing was saved. Try again. If this happens again, choose a larger model in Settings: small models often fail here.", "unknown");
     }
   }
 
@@ -238,12 +238,17 @@ function buildOptions(opts: CompletionOptions, messages: Array<{ content: string
 }
 
 function refused(reason: string, modelMissing = false): EngineError {
-  return new EngineError(`Ollama refused: ${reason.trim().slice(0, 300)}`, modelMissing ? "model_missing" : "unknown");
+  const advice = modelMissing
+    ? " Open Settings and choose Local again: NitroAI then downloads the model."
+    : /memory/i.test(reason)
+      ? " Close other programs, or choose a smaller model in Settings, then try again."
+      : "";
+  return new EngineError(`Ollama refused: ${reason.trim().slice(0, 300).replace(/\.?$/, ".")}${advice}`, modelMissing ? "model_missing" : "unknown");
 }
 
 function unreachable(baseUrl: string): EngineError {
   return new EngineError(
-    `Ollama not reachable at ${baseUrl}. Start Ollama or switch to a cloud key.`,
+    `NitroAI can't reach Ollama, the AI program on this computer (${baseUrl}). Open Settings and choose Local again: NitroAI then starts it. Or start Ollama yourself, then try again.`,
     "model_missing",
   );
 }

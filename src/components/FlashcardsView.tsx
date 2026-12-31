@@ -128,11 +128,8 @@ export default function FlashcardsView({ note }: { note: Note }) {
       setCycleIndex(0);
       setFlipped(false);
     } catch (e) {
-      setError(
-        e instanceof EngineError
-          ? e.message
-          : "Could not generate flashcards. Please try again.",
-      );
+      const why = e instanceof Error && e.message ? ` (${e.message})` : "";
+      setError(e instanceof EngineError ? e.message : `Could not generate flashcards${why}. Please try again.`);
     } finally {
       setGenerating(false);
     }

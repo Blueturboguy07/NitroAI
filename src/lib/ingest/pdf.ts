@@ -1,4 +1,5 @@
 import type { IngestResult } from "./index";
+import { readUpload } from "./fileTypes";
 import { titleFromFilename } from "./text";
 
 function fileName(file: File | Blob): string | undefined {
@@ -12,6 +13,11 @@ class NoTextError extends Error {
   }
 }
 
+/* The character maps of the PDF reader (vite.config.ts puts them into the
+   build). Many Chinese, Japanese and Korean PDFs do not carry their fonts;
+   without the maps such a page has no text and looked like a scan. */
+const CHARACTER_MAPS = import.meta.env.DEV ? "/node_modules/pdfjs-dist/cmaps/" : "/cmaps/";
+
 /* Extract text from every page of a PDF via pdfjs-dist. Browser-only — the
    library relies on DOM globals (DOMMatrix, etc.) that don't exist under
    Node, so both the guard and the import itself are lazy: nothing here runs
@@ -21,6 +27,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     throw new Error("PDF extraction is only supported in the browser.");
   }
 
+  const data = await readUpload(fileName(file), file.arrayBuffer());
   try {
     const [pdfjs, workerUrl] = await Promise.all([
       import("pdfjs-dist"),
@@ -29,8 +36,7 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     ]);
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-    const data = await file.arrayBuffer();
-    const loadingTask = pdfjs.getDocument({ data });
+    const loadingTask = pdfjs.getDocument({ data, cMapUrl: CHARACTER_MAPS });
     const doc = await loadingTask.promise;
 
     const pages: string[] = [];

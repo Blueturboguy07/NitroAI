@@ -16,7 +16,7 @@ import type {
   TranscriptResult,
   TtsOptions,
 } from "./types";
-import { EngineError, incompleteError, truncatedError } from "./types";
+import { EngineError, incompleteError, readPart, truncatedError, unreachableError, wholeAnswer } from "./types";
 import { stripRefusal } from "./refusal";
 
 const BASE_URL = "https://api.anthropic.com/v1";
@@ -69,7 +69,7 @@ export class AnthropicEngine implements Engine {
     let reasoned = false;
 
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readPart(reader, full);
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -125,7 +125,7 @@ export class AnthropicEngine implements Engine {
       tool_choice: { type: "tool", name: toolName },
     }, opts.signal);
 
-    const json = await res.json();
+    const json = await wholeAnswer(res.json());
     // A tool call cut at max_tokens carries an incomplete input object.
     if (json.stop_reason === "max_tokens") {
       const thought = (json.content ?? []).some((b: { type?: string }) => b.type === "thinking");
@@ -165,7 +165,7 @@ export class AnthropicEngine implements Engine {
         }),
       });
     } catch (err) {
-      throw toNetworkError(err);
+      throw unreachableError(err, "Anthropic");
     }
     if (res.status === 401) throw new EngineError("Invalid Anthropic API key.", "auth");
     if (!res.ok) throw await mapError(res);
@@ -197,7 +197,7 @@ export class AnthropicEngine implements Engine {
         signal,
       });
     } catch (err) {
-      throw toNetworkError(err);
+      throw unreachableError(err, "Anthropic");
     }
     if (!res.ok) throw await mapError(res);
     return res;
@@ -225,12 +225,6 @@ function buildSystemAndMessages(
     ? [{ type: "text" as const, text: systemParts.join("\n\n"), cache_control: { type: "ephemeral" as const } }]
     : null;
   return { system, messages };
-}
-
-function toNetworkError(err: unknown): EngineError {
-  if (err instanceof Error && err.name === "AbortError") throw err;
-  const message = err instanceof Error ? err.message : "Network request failed.";
-  return new EngineError(message, "network");
 }
 
 async function mapError(res: Response): Promise<EngineError> {

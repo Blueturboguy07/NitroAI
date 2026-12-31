@@ -61,9 +61,42 @@ export function documentKind(name: string): DocumentKind | null {
 
 const quoted = (name: string | undefined, fallback: string) => (name ? `"${name}"` : fallback);
 
+/* What to do with a file of another type (GitHub issue 5: a person tried the
+   same upload many times). Every other type gets UNSUPPORTED_FILE_MESSAGE. */
+const OTHER_TYPES: [RegExp, string][] = [
+  [/^(png|jpe?g|heic|heif|webp|gif|bmp|tiff?)$/, "It is a picture, and NitroAI reads only text. Copy the words out of the picture with an app that recognizes text (OCR), save them as a .txt or Word (.docx) file, then upload that."],
+  [/^(epub|mobi|azw3?)$/, "It is an e-book. Convert it to PDF first (the free program Calibre can do this), then upload the PDF."],
+  [/^(rtf|odt|pages|html?)$/, "Open it in the app that made it, save or export it as Word (.docx) or PDF, then upload that."],
+  [/^(zip|rar|7z|gz|tar)$/, "It is a compressed archive. Open it, then upload the files that are in it."],
+  [/^(mp3|m4a|wav|ogg|flac|aac|mp4|mov|webm|mkv)$/, 'It is an audio or video file. Close this window and choose "Upload audio".'],
+];
+
 export function unsupportedFileMessage(name?: string): string {
-  if (name && extensionOf(name) === "doc") return oldWordMessage(name);
-  return name ? `NitroAI can't read "${name}". ${UNSUPPORTED_FILE_MESSAGE}` : UNSUPPORTED_FILE_MESSAGE;
+  if (!name) return UNSUPPORTED_FILE_MESSAGE;
+  const ext = extensionOf(name);
+  if (ext === "doc") return oldWordMessage(name);
+  return `NitroAI can't read "${name}". ${OTHER_TYPES.find(([type]) => type.test(ext))?.[1] ?? UNSUPPORTED_FILE_MESSAGE}`;
+}
+
+export function emptyFileMessage(name?: string): string {
+  return `${quoted(name, "This file")} is empty (0 bytes), so there is nothing to read. Open it to check that it holds your text, save it again, then upload it.`;
+}
+
+/* The computer refused to give the bytes: a file in the cloud that is not on
+   the disk, a file that changed or moved after it was picked, no permission,
+   or a folder. */
+export function unreadableFileMessage(name?: string): string {
+  return `NitroAI couldn't open ${quoted(name, "that file")}. The file may still be in the cloud (iCloud, OneDrive, Google Drive), or it changed after you chose it. Open the file once to check it, copy it to your desktop, then choose that copy.`;
+}
+
+/* Reads bytes of an upload; the browser's own words never reach the user. */
+export async function readUpload<T>(name: string | undefined, read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (err) {
+    console.warn("NitroAI: file read failed", err);
+    throw new Error(unreadableFileMessage(name));
+  }
 }
 
 export function oldWordMessage(name?: string): string {
@@ -72,6 +105,12 @@ export function oldWordMessage(name?: string): string {
 
 /* The OLE signature is the same for .doc, .ppt and .xls, so a file with
    another name and OLE bytes may be any of the three. */
+/* A Word file with a password is not a zip: Office puts it in an OLE file
+   with a part named "EncryptedPackage" (UTF-16). */
+function isEncryptedOffice(b: Uint8Array): boolean {
+  return indexOfAscii(b, [..."EncryptedPackage"].join("\0"), 0, b.length) >= 0;
+}
+
 export function oldOfficeMessage(name?: string): string {
   return `${quoted(name, "This file")} is an old Office file (.doc, .ppt or .xls), and NitroAI can't read it. Save a Word file as .docx (Word: File > Save As) and slides as PDF, then upload that.`;
 }
@@ -388,6 +427,9 @@ export function checkDocument(name: string | undefined, kind: DocumentKind, size
     if (flavor === "word") return { problem: null };
     return { problem: `${what} is a zip file with no Word document in it, so NitroAI can't read it. Open it in Word and save it as .docx again.` };
   }
+  if (sig === "ole" && isEncryptedOffice(bytes)) {
+    return { problem: `${what} is protected with a password. Open it in Word, remove the password (File > Info > Protect Document, on a Mac: Review > Protect), save it, then upload it again.` };
+  }
   if (sig === "ole") return { problem: oldOfficeMessage(name) };
   const found = inspectText(bytes);
   if (sig === "pdf" || (!found.ok && found.signature === "pdf")) {
@@ -430,7 +472,6 @@ export async function readSample(file: Blob, kind: DocumentKind): Promise<Uint8A
   return out;
 }
 
-/* The upload window's check for one picked or dropped file. */
 /* The message for a file NitroAI does not read, by its name; for a .doc
    name, also by its bytes (see docFileCheck). */
 export async function refusedFileMessage(file: Blob, name: string): Promise<string> {
@@ -438,11 +479,18 @@ export async function refusedFileMessage(file: Blob, name: string): Promise<stri
   return unsupportedFileMessage(name);
 }
 
+/* The upload window's check for one picked or dropped file. */
 export async function documentFileProblem(file: File): Promise<string | null> {
   const kind = documentKind(file.name);
-  if (!kind) return refusedFileMessage(file, file.name);
-  if (kind === "text" && file.size > MAX_TEXT_FILE_BYTES) return textTooLargeMessage(file.name, file.size);
-  return checkDocument(file.name, kind, file.size, await readSample(file, kind)).problem;
+  try {
+    if (!kind) return await refusedFileMessage(file, file.name);
+    if (!file.size) return emptyFileMessage(file.name);
+    if (kind === "text" && file.size > MAX_TEXT_FILE_BYTES) return textTooLargeMessage(file.name, file.size);
+    return checkDocument(file.name, kind, file.size, await readSample(file, kind)).problem;
+  } catch (err) {
+    console.warn("NitroAI: file read failed", err);
+    return unreadableFileMessage(file.name);
+  }
 }
 
 /* ---- Audio window ------------------------------------------------------- */
@@ -466,5 +514,10 @@ export function audioFileProblem(name: string | undefined, head: Uint8Array): st
 }
 
 export async function audioBlobProblem(file: Blob, name?: string): Promise<string | null> {
-  return audioFileProblem(name, new Uint8Array(await file.slice(0, BINARY_SNIFF_BYTES).arrayBuffer()));
+  try {
+    return audioFileProblem(name, new Uint8Array(await file.slice(0, BINARY_SNIFF_BYTES).arrayBuffer()));
+  } catch (err) {
+    console.warn("NitroAI: file read failed", err);
+    return unreadableFileMessage(name);
+  }
 }
