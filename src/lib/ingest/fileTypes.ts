@@ -103,14 +103,14 @@ export function oldWordMessage(name?: string): string {
   return `${quoted(name, "This file")} is an old Word file (.doc), and NitroAI can't read it. ${OLD_WORD_ADVICE}`;
 }
 
-/* The OLE signature is the same for .doc, .ppt and .xls, so a file with
-   another name and OLE bytes may be any of the three. */
 /* A Word file with a password is not a zip: Office puts it in an OLE file
    with a part named "EncryptedPackage" (UTF-16). */
 function isEncryptedOffice(b: Uint8Array): boolean {
   return indexOfAscii(b, [..."EncryptedPackage"].join("\0"), 0, b.length) >= 0;
 }
 
+/* The OLE signature is the same for .doc, .ppt and .xls, so a file with
+   another name and OLE bytes may be any of the three. */
 export function oldOfficeMessage(name?: string): string {
   return `${quoted(name, "This file")} is an old Office file (.doc, .ppt or .xls), and NitroAI can't read it. Save a Word file as .docx (Word: File > Save As) and slides as PDF, then upload that.`;
 }
