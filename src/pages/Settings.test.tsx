@@ -192,8 +192,11 @@ describe("Settings — publik API", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save & validate" }));
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByText(/^Key must start with/)).not.toBeInTheDocument();
     expect(localStorage.getItem("nitroai.apikey")).toBeNull();
+    // A right key after it: no old message stays.
+    await user.clear(screen.getByPlaceholderText(/^sk-… \(OpenAI\)/));
+    await user.paste("sk-my-own");
+    expect(screen.queryByText(/not supported|must start with/)).not.toBeInTheDocument();
   });
 
   it("contract §12.2: once claimed the button reads 'Manage plan' and opens the dashboard's API page", async () => {
