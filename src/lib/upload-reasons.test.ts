@@ -146,6 +146,20 @@ describe("the AI stops", () => {
     expect(blocks.map((b) => b.text).join("\n")).toMatch(/not complete[^]*Water/);
   });
 
+  it.each([
+    ["is gone", () => { throw new TypeError("Failed to fetch"); }, /Sections 2 to \d+ are missing: NitroAI can't reach Ollama/],
+    ["has no model process any more", () => new Response('{"error":"llama runner process has terminated"}', { status: 500 }), /Sections 2 to \d+ are missing: Ollama refused: llama runner/],
+  ])("Ollama %s during a long document: the sections that are ready stay", async (_, answer, words) => {
+    let calls = 0;
+    const blocks = await generateNoteBody(ollama(() => (++calls === 1 ? new Response(NOTE) : answer())), "Water boils at sea level. ".repeat(9000), "English");
+    expect(blocks[0]).toMatchObject({ type: "callout", text: expect.stringMatching(words) });
+    expect(blocks.map((b) => b.type)).toEqual(["callout", "heading1", "callout"]);
+  });
+
+  it("Ollama is gone before the first section: an error, no note", async () => {
+    await expect(generateNoteBody(ollama(() => { throw new TypeError("Failed to fetch"); }), "Water boils at sea level. ".repeat(9000), "English")).rejects.toThrow("NitroAI can't reach Ollama");
+  });
+
   it("Ollama quits during a quiz", async () => {
     await expect(generateQuiz(ollama(() => dropped()), note, { language: "English" })).rejects.toThrow(/No quiz was saved: the connection to the AI ended/);
   });

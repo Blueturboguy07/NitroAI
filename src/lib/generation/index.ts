@@ -424,15 +424,27 @@ export async function generateNoteBody(
   let lastRetried = false;
   const stopped: string[] = [];
   for (let i = 0; i < chunks.length; i++) {
-    const fitted = await completeToFit(engine, {
-      system: noteSectionSystem(language, i + 1, chunks.length),
-      messages: [{ role: "user", content: withReminder(noteUser(chunks[i])) }],
-      tier: "strong",
-      temperature: 0.4,
-      maxTokens: SECTION_MAX_TOKENS,
-      reasoningEffort: REASONING_EFFORT,
-    });
     const where = `Section ${i + 1} of ${chunks.length}`;
+    let fitted: Fitted;
+    try {
+      fitted = await completeToFit(engine, {
+        system: noteSectionSystem(language, i + 1, chunks.length),
+        messages: [{ role: "user", content: withReminder(noteUser(chunks[i])) }],
+        tier: "strong",
+        temperature: 0.4,
+        maxTokens: SECTION_MAX_TOKENS,
+        reasoningEffort: REASONING_EFFORT,
+      });
+    } catch (e) {
+      /* Ollama quit, or the internet went away: no more answers come, but the
+         sections that are ready took minutes. They stay, with the reason. */
+      if (!written || !(e instanceof EngineError) || (engine.mode === "cloud" && e.kind !== "network")) throw e;
+      const rest = `${i + 1 < chunks.length ? `Sections ${i + 1} to ${chunks.length} are` : `${where} is`} missing: ${e.message.replace(/\s+/g, " ")}`;
+      whole = false;
+      stopped.push(rest);
+      parts.push(`> [!warning] ${rest} Create the note again to get the rest.`);
+      break;
+    }
     if (fitted.cut) {
       whole = false;
       lastCut = fitted.cut;
