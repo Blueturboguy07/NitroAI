@@ -37,13 +37,13 @@ async function upload(...files) {
   return { note: /editor/.test(page.url()), first, after: await page.locator('[role=alert]').allInnerTexts(), text: calls.length ? JSON.parse(calls[0]).messages.at(-1).content : '' }
 }
 for (const [f, words] of [['zh-gbk-simsun.pdf', '光合作用是植物把光能变成化学能的过程'], ['tw-big5.pdf', '葉綠體吸收光'], ['ja-sjis-msgothic.pdf', '光合成は植物が光エネルギーを'], ['ja-vertical.pdf', 'カルビン回路では'], ['ko-uhc.pdf', '엽록체는 빛을 흡수하고'], ['text.pdf', 'Calvin cycle'], ['text.docx', 'Calvin cycle'], ['notes.txt', 'Calvin cycle'], ['notes.md', 'Calvin cycle']]) {
-  const r = await upload(f); check(f, r.note && r.text.includes(words), asked.join(', ') + ' ' + [...r.first, ...(r.after ?? [])].join(' | ')) }
+  const r = await upload(f); check(f, r.note && r.text.replace(/\s+/g, ' ').includes(words), asked.join(', ') + ' ' + [...r.first, ...(r.after ?? [])].join(' | ')) }
 { const f = path.join(home, 'locked.pdf'); fs.copyFileSync(path.join(here, 'text.pdf'), f)
   if (win) execSync(`icacls "${f}" /inheritance:r /deny *S-1-1-0:(R)`); else fs.chmodSync(f, 0)
   const r = await upload(f).catch(e => ({ first: [String(e.message).slice(0, 200)] })); check('a file with no permission', /couldn't open "locked\.pdf"/.test(r.first.join()), r.first.join(' | ')) }
 { const r = await upload('text.pdf', 'scan.pdf'); const body = await page.locator('main').first().innerText(); check('yellow box', r.note && /not complete\. "scan\.pdf" holds pictures/.test(body)); await page.screenshot({ path: out + '/box.png' })
   await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }) }, out + '/export.pdf')
-  await page.getByRole('button', { name: /export/i }).first().click(); await page.getByText('Export PDF').click(); await page.waitForTimeout(4000); check('PDF export', fs.existsSync(out + '/export.pdf') && fs.statSync(out + '/export.pdf').size > 3000)
+  await page.getByRole('button', { name: 'More', exact: true }).first().click(); await page.getByText('Export PDF').click(); await page.waitForTimeout(4000); check('PDF export', fs.existsSync(out + '/export.pdf') && fs.statSync(out + '/export.pdf').size > 3000)
   const at = page.url(); await page.waitForTimeout(1500); await app.close(); ({ app, page } = await start())
   await page.goto(new URL(new URL(at).pathname, page.url()).href); await page.waitForTimeout(1500); check('yellow box after a restart', /not complete\. "scan\.pdf" holds pictures/.test(await page.locator('main').first().innerText())) }
 await app.close().catch(() => {}); say(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0)
