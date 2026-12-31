@@ -102,8 +102,8 @@ describe("Onboarding — first-run card after the mint (contract §12)", () => {
     expect(screen.getByTestId("publik-link-opened")).toHaveTextContent('publikhq.com is open in your browser. Press "Link this computer" there.');
     const primary = screen.getByRole("button", { name: /^Open the link page again/ });
     expect(primaryButtons(card)).toEqual([primary]);
-    expect(card.textContent!.indexOf("$0.00 · link this computer")).toBeLessThan(card.textContent!.indexOf("A provider charges"));
-    expect(card.textContent!.indexOf("A provider charges")).toBeLessThan(card.textContent!.indexOf("Open the link page again"));
+    expect(card.textContent!.indexOf("$0.00 · link this computer")).toBeLessThan(card.textContent!.indexOf("The AI in NitroAI costs money"));
+    expect(card.textContent!.indexOf("The AI in NitroAI costs money")).toBeLessThan(card.textContent!.indexOf("Open the link page again"));
     // Copy rule (contract §1): dollars, never "credits", never "OpenAI API access".
     expect(card.textContent).not.toMatch(/\bcredits\b|OpenAI API access|ChatGPT credits/i);
 
