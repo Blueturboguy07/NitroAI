@@ -195,7 +195,7 @@ describe("Settings — Library backup", () => {
     expect(sw).toHaveAttribute("aria-checked", "false");
     expect(card).toHaveTextContent("Saves your notes, flashcards, quizzes and chats to your publik account.");
     expect(card).toHaveTextContent("They come back after a reinstall or on another computer.");
-    expect(card).toHaveTextContent("Each backup costs about 1 cent from your publik balance.");
+    expect(card).toHaveTextContent("Each backup costs money, from your publik balance.");
     expect(card).toHaveTextContent("At most one automatic backup a day.");
     expect(card).toHaveTextContent("Your notes are stored on this computer only.");
     expect(screen.queryByRole("button", { name: "Back up now" })).not.toBeInTheDocument();
@@ -226,6 +226,11 @@ describe("Settings — Library backup", () => {
     await user.click(screen.getByRole("button", { name: "Back up now" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Your library did not change since the last backup.");
     expect(fake.posts).toHaveLength(1);
+
+    // A change, then "Back up now": the message gives the size and no price.
+    await seedNote("Atoms");
+    await user.click(screen.getByRole("button", { name: "Back up now" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Backup saved \([^)]*\)\.$/));
   });
 
   it("\"Back up now\" errors show one plain sentence", async () => {

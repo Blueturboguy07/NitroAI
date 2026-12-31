@@ -24,7 +24,6 @@ import {
   type BackupInfo,
   type BackupState,
 } from "../lib/libraryBackup";
-import { dollars } from "../lib/publik";
 
 export default function BackupSettings() {
   const { repo, prefs, savePrefs, bump } = useApp();
@@ -54,7 +53,7 @@ export default function BackupSettings() {
     if (!r.ok) return setNote({ text: r.message, bad: r.reason !== "empty" });
     if (r.done === "unchanged") return setNote({ text: copy.unchanged, bad: false });
     setNote({
-      text: `Backup saved (${formatBytes(r.bytes)}).${r.chargeMicros ? ` It cost ${dollars(r.chargeMicros)}.` : ""}`,
+      text: `Backup saved (${formatBytes(r.bytes)}).`,
       bad: false,
     });
   }

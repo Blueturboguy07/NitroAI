@@ -234,15 +234,6 @@ export default function PublikSettings({
                   ? cta.starterLine(dollars(status.starterMicros!))
                   : "Balance loading…"}
           </p>
-          {/* Only an install minted before migration 0059 has an unlinked starter above $0.00. */}
-          {!unreachable && anonymous && balance.starterRemainingMicros !== undefined && (status.starterMicros ?? 0) > 0 && (
-            <p className="mt-0.5 text-xs text-ink-faint">
-              {dollars(balance.starterRemainingMicros)} left of {cta.starterLine(dollars(status.starterMicros!))}
-            </p>
-          )}
-          {balance.lastChargeMicros !== undefined && (
-            <p className="mt-0.5 text-xs text-ink-faint">Last request: {dollars(balance.lastChargeMicros)}</p>
-          )}
         </div>
         <button
           onClick={() => void refresh()}

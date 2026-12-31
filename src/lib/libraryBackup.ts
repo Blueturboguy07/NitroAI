@@ -76,7 +76,7 @@ export function subscribeBackupState(fn: (s: BackupState) => void): () => void {
 export const backupCopy = {
   settingLabel: "Keep my library in my publik account",
   settingBody:
-    "Saves your notes, flashcards, quizzes and chats to your publik account. They come back after a reinstall or on another computer. Each backup costs about 1 cent from your publik balance. At most one automatic backup a day.",
+    "Saves your notes, flashcards, quizzes and chats to your publik account. They come back after a reinstall or on another computer. Each backup costs money, from your publik balance. At most one automatic backup a day.",
   localOnly: "Your notes are stored on this computer only.",
   localOnlyHint: "If you reinstall NitroAI or change computers, they do not come with you.",
   backedUp: "Your library is also saved in your publik account.",
