@@ -248,24 +248,9 @@ export function dollars(micros: number): string {
   return `$${d.toFixed(2)}`;
 }
 
-/* "$4.87 left · $0.13 used this week of $1.85 · resets Thu" */
+/* "$4.87 left". The balance only: no amount of use (owner, Dec 31 2026). */
 export function balanceLine(b: PublikBalance): string {
-  if (b.balanceMicros === undefined) return "";
-  const parts = [`${dollars(b.balanceMicros)} left`];
-  if (b.weekUsedMicros !== undefined) {
-    parts.push(
-      b.weekBudgetMicros != null
-        ? `${dollars(b.weekUsedMicros)} used this week of ${dollars(b.weekBudgetMicros)}`
-        : `${dollars(b.weekUsedMicros)} used this week`,
-    );
-  }
-  if (b.weekBudgetMicros != null && b.weekResetsAt) {
-    const d = new Date(b.weekResetsAt);
-    if (!Number.isNaN(d.getTime())) {
-      parts.push(`resets ${d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`);
-    }
-  }
-  return parts.join(" · ");
+  return b.balanceMicros === undefined ? "" : `${dollars(b.balanceMicros)} left`;
 }
 
 /* Capability bits: the gateway carries every line (contract §3.1); an

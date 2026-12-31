@@ -142,11 +142,28 @@ describe("Settings — publik API", () => {
     );
     await renderSettings();
     const line = await screen.findByTestId("publik-balance-line");
-    await waitFor(() => expect(line).toHaveTextContent("$4.87 left · $0.13 used this week"));
+    await waitFor(() => expect(line).toHaveTextContent("$4.87 left"));
+    expect(line.textContent).toBe("$4.87 left");
     expect(screen.getByRole("button", { name: /^Pick a plan/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Manage plan/ })).not.toBeInTheDocument();
     expect(screen.getByText("You pay publik's published price for each use, from your publik balance.")).toBeInTheDocument();
     expect(localStorage.getItem("nitroai.apikey")).toBe("sk-user-key-untouched");
+  });
+
+  it("shows the balance and no amount of use: no last request, no used part of a starter", async () => {
+    localStorage.setItem("nitroai.prefs", JSON.stringify({ mode: "publik", onboarded: true, language: "English", publikDisclosureAck: 2 }));
+    stubServer(
+      { available: true, state: "ready", baseUrl: "/api/publik/v1", claimUrl: "https://publikhq.com/claim/HK7F-2QWD", starterMicros: 250_000 },
+      { balance_micros: 210_000, claim_state: "anonymous", starter: { remaining_micros: 210_000 } },
+    );
+    await renderSettings();
+    const line = await screen.findByTestId("publik-balance-line");
+    await waitFor(() => expect(line.textContent).toBe("$0.21 left"));
+    const { usageToBalance } = await import("../lib/publik");
+    const { act } = await import("@testing-library/react");
+    act(() => usageToBalance({ balanceMicros: 200_000, chargeMicros: 10_000, starterRemainingMicros: 200_000, streamed: false }));
+    await waitFor(() => expect(line.textContent).toBe("$0.20 left"));
+    expect(line.parentElement!.textContent).not.toMatch(/Last request|left of|\$0\.01|\$0\.25/);
   });
 
   it("contract §12.2: 'Pick a plan' opens claim_url while anonymous; the 'Why it costs money' toggle reveals the one justification sentence", async () => {

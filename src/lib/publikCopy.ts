@@ -87,7 +87,7 @@ export const disclosure = {
     "NitroAI needs an AI model to work. By default it runs on publik API, so you don't need a key of your own.",
   costHeading: "Cost.",
   cost:
-    `${AI_COSTS} You pay from your publik balance. A new computer starts at $0.00. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. Settings shows your balance and the cost of the last request; publikhq.com shows your recent use.`,
+    `${AI_COSTS} You pay from your publik balance. A new computer starts at $0.00. Link this computer to your publik account, then start ${FREE_TRIAL} or add a plan or pack. You can also use your own key. Settings shows your balance; publikhq.com shows your recent use.`,
   dataHeading: "Where your prompts go.",
   data:
     "Your prompts go through publik's servers to a shared model account. publik does not keep your prompts after the reply and never trains on them; the model provider may retain them briefly for abuse monitoring. You can switch to your own key at any time in Settings.",
