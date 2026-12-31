@@ -13,7 +13,7 @@ import { MemoryRouter } from "react-router-dom";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const WHY =
-  "A provider charges for every request the app makes; publik pays that bill and passes it on at half the provider's list price. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
+  "The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer. Nothing is charged behind your back — usage only draws from your publik balance: the 7-day free trial, a plan or a pack that you choose.";
 
 function stubServer(status: Record<string, unknown>) {
   vi.stubGlobal(
