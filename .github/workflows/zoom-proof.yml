@@ -27,3 +27,18 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: zoom-win, path: out, retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      OUT: ${{ github.workspace }}/out
+      USERDATA: ${{ github.workspace }}/userdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund && node node_modules/electron/install.js && npm run build && npm pkg set main=zoomproof/main.mjs && mkdir -p out
+      - run: ./zoomproof/mac.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: zoom-mac, path: out, retention-days: 3 }

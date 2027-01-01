@@ -64,6 +64,13 @@ $null = Ask 'js' "window.__z = []; addEventListener('wheel', (e) => __z.push([e.
 [In]::Move(500, 450); $s0 = Ask 'js' $sc; $z0 = Zoom; [In]::Wheel(-3, 100); Say "wheel with no Ctrl: scroll $s0 -> $(Ask 'js' $sc), zoom $z0 -> $(Zoom)"
 $s1 = Ask 'js' $sc; [In]::Down($Ctrl); [In]::Wheel(-1, 100); [In]::Up($Ctrl); Say "wheel with Ctrl: scroll $s1 -> $(Ask 'js' $sc), zoom -> $(Zoom), wheel events $(Ask 'js' 'JSON.stringify(__z)')"; Hundred
 
+$null = Ask 'js' "window.__own = (e) => { if (e.ctrlKey) e.preventDefault() }; addEventListener('wheel', __own, { passive: false }); 1"
+Try-It 'Ctrl and wheel over a part with its own zoom' { [In]::Down($Ctrl); [In]::Wheel(2, 100); [In]::Up($Ctrl) }; $null = Ask 'js' "removeEventListener('wheel', __own); 1"; Hundred
+
+Say '--- PDF export'
+$p1 = Ask 'pdf?name=a'; [In]::Keys($Ctrl, $Shift, 0xBB); [In]::Keys($Ctrl, $Shift, 0xBB); [In]::Keys($Ctrl, $Shift, 0xBB); $z = Zoom; $p2 = Ask 'pdf?name=b'
+Say "at 100 %: $($p1.pages) pages, $($p1.bytes) bytes; at zoom $z : $($p2.pages) pages, $($p2.bytes) bytes"; Hundred
+
 Say '--- the zoom stays'
 [In]::Down($Ctrl); [In]::Wheel(3, 80); [In]::Up($Ctrl); if ((Zoom) -eq 1) { [In]::Keys($Ctrl, $Shift, 0xBB); [In]::Keys($Ctrl, $Shift, 0xBB) }
 $k = Zoom; Go '/settings'; $a = Zoom; Go '/'; $b = Zoom; $null = Ask 'js' 'location.reload(); 1'; Start-Sleep 2; $c = Zoom

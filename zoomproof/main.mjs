@@ -23,6 +23,12 @@ const routes = {
   js: async (q, body) => { const w = appWindows().find((x) => x.id === Number(q.get("id"))) ?? appWindows().at(-1); return js(w, body); },
   seed: async () => js(appWindows()[0], fs.readFileSync(path.join(import.meta.dirname, "seed.js"), "utf8")),
   shot: async (q) => { const w = appWindows().find((x) => x.id === Number(q.get("id"))) ?? appWindows().at(-1); const img = await w.webContents.capturePage(); fs.writeFileSync(path.join(OUT, `${q.get("name")}.png`), img.toPNG()); return img.getSize(); },
+  pdf: async (q) => { // the app's own PDF export, with a Save box that answers by itself
+    const { savePdf } = await import("../electron/exportPdf.mjs");
+    const html = "<h1>Note</h1>" + "<p>Glucose goes through ten reactions in the cytosol. The cell gets two ATP.</p>".repeat(150), file = path.join(OUT, `${q.get("name")}.pdf`);
+    await savePdf({ html, fileName: "x", documentsDir: OUT, tempDir: app.getPath("temp"), BrowserWindow, dialog: { showSaveDialog: async () => ({ filePath: file }) } });
+    const pdf = fs.readFileSync(file, "latin1"); fs.rmSync(file); return { pages: (pdf.match(/\/Type \/Page\b/g) ?? []).length, bytes: pdf.length };
+  },
   quit: async () => { setTimeout(() => app.quit(), 50); return "bye"; },
 };
 http.createServer(async (req, res) => {
