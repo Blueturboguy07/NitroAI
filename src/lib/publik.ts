@@ -261,7 +261,7 @@ export function balanceLine(b: PublikBalance): string {
   if (b.onPlan || budget > 0) {
     if (budget > 0) {
       const pct = Math.min(100, Math.max(0, Math.round(((b.weekUsedMicros ?? 0) / budget) * 100)));
-      return `${pct}% of your plan used${b.extraCredit ? " and extra credit" : ""}`;
+      return `${pct}% of your plan used${b.extraCredit ? ", and you have extra credit" : ""}`;
     }
     return `Your publik plan is active${b.extraCredit ? ", and you have extra credit" : ""}`;
   }
