@@ -12,6 +12,7 @@ import type { Engine } from "./engine/types";
 import { generateNoteBody, generateQuiz } from "./generation";
 import { createNoteFromSources } from "./generation/pipeline";
 import { ingest } from "./ingest";
+import { renderRichInline } from "./markdown";
 import { documentFileProblem } from "./ingest/fileTypes";
 import type { Note } from "./types";
 
@@ -219,5 +220,32 @@ describe("a scan with one printed line on each page", () => {
     ["a long line that repeats", Array(3).fill("The same long sentence of a form that holds real words and goes on past eighty signs for sure.")],
   ])("is not refused: %s", async (_what, lines) => {
     await expect(read(lines as string[])).resolves.toMatchObject({ meta: { pages: (lines as string[]).length } });
+  });
+});
+
+describe("the yellow box and file names", () => {
+  it.each([
+    "$5 and $10.pdf",
+    "a*b*c `d` ~~e~~.pdf",
+    "<b>bold</b> [x](y).pdf",
+    "_draft_.pdf",
+    "my_final_notes_v2.pdf",
+    "R&amp;D.pdf",
+  ])("shows %s as it is", async (name) => {
+    vi.stubGlobal("fetch", async () => new Response(NOTE));
+    const repo = new Repo(memoryStore());
+    const id = await createNoteFromSources({
+      engine: new LocalEngine(),
+      repo,
+      inputs: [
+        { kind: "text", file: new File(["Water boils."], "good.txt"), filename: "good.txt" },
+        { kind: "pdf", file: new File(["not a pdf"], name), filename: name },
+      ],
+    });
+    const note = (await repo.getNote(id))!;
+    const box = note.blocks.find((b) => b.type === "callout")!;
+    const shown = document.createElement("div");
+    shown.innerHTML = renderRichInline(box.text);
+    expect(shown.textContent).toContain(name);
   });
 });

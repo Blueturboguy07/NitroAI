@@ -15,6 +15,15 @@ import { markdownToBlocks } from "../markdown";
 import { generateNoteBody, generateTitle } from "./index";
 import { getEnginePrefs } from "../prefs";
 
+/* A file name inside Markdown shows as it is: "$5 and $10.pdf" is not math and
+   "a*b*.pdf" is not italic. "_" inside a word needs nothing. */
+function asPlainMarkdown(name: string): string {
+  return name
+    .replace(/[\\`*~<>&[]/g, "\\$&")
+    .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, "\\_")
+    .replace(/\$/g, "&#36;");
+}
+
 export type ProgressCb = (job: Job) => void;
 
 export interface CreateNoteOptions {
@@ -126,7 +135,8 @@ async function run(opts: CreateNoteOptions, lectureIds: string[]): Promise<strin
         err instanceof EngineError || err instanceof Error
           ? err.message
           : "Failed to process.";
-      missing.push(file.error.includes(file.name) ? file.error : `"${file.name}": ${file.error}`);
+      const why = file.error.includes(file.name) ? file.error : `"${file.name}": ${file.error}`;
+      missing.push(why.split(file.name).join(asPlainMarkdown(file.name)));
     }
     await emit({ progress: (i + 1) / (inputs.length + 1) });
   }
