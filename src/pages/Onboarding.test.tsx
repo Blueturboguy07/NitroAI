@@ -279,6 +279,45 @@ describe("Onboarding — publik API default", () => {
     await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-my-own"));
   });
 
+  /* Any text that began with "sk-" was taken, also "sk-" alone. */
+  async function typeOwnKey(key: string, openai: () => Promise<Response>) {
+    stubServer({ available: true, state: "unprovisioned", baseUrl: "/api/publik/v1" });
+    const server = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (String(url).startsWith("https://api.openai.com/") ? openai() : server(url, init))));
+    await renderOnboarding();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Other ways to run NitroAI: your own key, or fully local" }));
+    await user.click(screen.getByRole("button", { name: /^Use my own key Use your OpenAI/ }));
+    const input = await screen.findByPlaceholderText("sk-... or sk-ant-...");
+    await user.type(input, key);
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    return { user, input };
+  }
+
+  it("a key that the service refuses is not saved, and the page says so", async () => {
+    const { user, input } = await typeOwnKey("sk-wrong", async () => new Response("{}", { status: 401 }));
+    expect(await screen.findByText("Invalid OpenAI API key.")).toBeInTheDocument();
+    expect(localStorage.getItem("nitroai.apikey")).toBeNull();
+    expect(localStorage.getItem("nitroai.prefs")).toBeNull();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeEnabled();
+    await user.type(input, "x");
+    expect(screen.queryByText("Invalid OpenAI API key.")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no internet", async () => { throw new TypeError("Failed to fetch"); }],
+    ["a key without the right to list models", async () => new Response("{}", { status: 403 })],
+    ["a busy service", async () => new Response("{}", { status: 429 })],
+  ])("a key is not refused for %s", async (_name, openai) => {
+    await typeOwnKey("sk-good", openai as () => Promise<Response>);
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
+  });
+
+  it("a service that does not answer does not hold the person", async () => {
+    await typeOwnKey("sk-slow", () => new Promise<Response>(() => {}));
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-slow"), { timeout: 12_000 });
+  }, 20_000);
+
   it("a failed mint keeps the user on the page with an explanation and no prefs written", async () => {
     stubServer({ available: true, state: "unprovisioned", baseUrl: "/api/publik/v1" }, () => ({
       ok: false,
