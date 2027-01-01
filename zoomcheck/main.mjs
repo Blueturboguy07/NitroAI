@@ -28,4 +28,6 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); let body = ""; for await (const c of req) body += c;
   try { res.end(JSON.stringify({ ok: await routes[u.pathname.slice(1)](u.searchParams, body) })); } catch (e) { res.end(JSON.stringify({ error: String(e?.stack ?? e) })); }
 }).listen(18431, "127.0.0.1");
+const keys = []; routes.keys = async () => keys.splice(0);
+app.on("web-contents-created", (_e, c) => c.on("before-input-event", (_x, i) => { if (i.type === "keyDown") keys.push([i.key, i.code, i.control]); }));
 import("../electron/main.mjs").catch(note);
