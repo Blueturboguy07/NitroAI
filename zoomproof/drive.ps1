@@ -26,7 +26,8 @@ function Say($t) { Write-Host $t; Add-Content "$env:OUT/result.txt" $t }
 function Zoom { @(Ask 'state')[-1].zoom }
 function Start-App {
   $script:p = Start-Process -FilePath "$PWD\node_modules\electron\dist\electron.exe" -ArgumentList '.' -PassThru -RedirectStandardOutput "$env:OUT/app-$([guid]::NewGuid().ToString('N').Substring(0,4)).log" -RedirectStandardError "$env:OUT/err-$([guid]::NewGuid().ToString('N').Substring(0,4)).log"
-  foreach ($i in 1..60) { Start-Sleep 1; try { if (@(Ask 'state').Count -and @(Ask 'state')[0].url) { break } } catch {} }
+  $up = $false; foreach ($i in 1..40) { Start-Sleep 1; try { if (@(Ask 'state').Count -and @(Ask 'state')[0].url) { $up = $true; break } } catch {} }
+  if (-not $up) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = New-Object Drawing.Bitmap 1920, 1080; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:OUT/no-start.png"); Copy-Item "$env:USERDATA/crash.log" $env:OUT -ErrorAction SilentlyContinue; throw "the app did not start (ended: $($p.HasExited))" }
   Start-Sleep 2
   $null = Ask 'size?w=1536&h=768&x=0&y=0'; Start-Sleep 1
   [In]::Click(700, 14) # the title bar: the window is in front now

@@ -6,6 +6,7 @@ import path from "node:path";
 import { app, BrowserWindow } from "electron";
 
 const OUT = process.env.OUT;
+process.on("uncaughtException", (e) => fs.appendFileSync(path.join(OUT, "wrapper-error.txt"), `${e?.stack ?? e}\n`));
 const fake = http.createServer((req, res) => {
   res.setHeader("content-type", "application/json");
   if (req.url.startsWith("/api/v1/wallet")) return res.end(JSON.stringify({ claim_state: "claimed", account: { handle: "tester" }, plan: { kind: "none", label: null }, balance_micros: 5000000 }));
@@ -13,7 +14,9 @@ const fake = http.createServer((req, res) => {
 });
 await new Promise((r) => fake.listen(47001, "127.0.0.1", r));
 Object.assign(process.env, { PUBLIK_ORIGIN: "http://127.0.0.1:47001", PUBLIK_API_KEY: "pk_live_zoomproof_not_a_key", PUBLIK_TELEMETRY: "0", PUBLIK_UPDATES: "0" });
-app.setPath("userData", process.env.USERDATA);
+const data = path.resolve(process.env.USERDATA);
+fs.mkdirSync(data, { recursive: true });
+app.setPath("userData", data);
 
 const appWindows = () => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().startsWith("http://127.0.0.1"));
 const js = (w, code) => w.webContents.executeJavaScript(code, true);
@@ -37,4 +40,4 @@ http.createServer(async (req, res) => {
   try { res.end(JSON.stringify({ ok: await routes[u.pathname.slice(1)](u.searchParams, body) })); } catch (e) { res.end(JSON.stringify({ error: String(e?.stack ?? e) })); }
 }).listen(47000, "127.0.0.1");
 
-await import("../electron/main.mjs");
+import("../electron/main.mjs").catch((e) => fs.appendFileSync(path.join(OUT, "wrapper-error.txt"), `${e?.stack ?? e}\n`));
