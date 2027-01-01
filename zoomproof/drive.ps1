@@ -83,8 +83,9 @@ $r = Ask 'js' "(() => { const b = document.querySelector('a[href=""/settings""]'
 $o = @(Ask 'state')[0].bounds; [In]::Down($Ctrl); [In]::Click([int]($o.x + $r[0]), [int]($o.y + $r[1])); [In]::Up($Ctrl); Start-Sleep 2
 $w = @(Ask 'state'); Say "windows: $($w.Count)"
 if ($w.Count -gt 1) {
+  $w = @($w | Sort-Object id) # the newest window is the last one
   $null = Ask "size?id=$($w[-1].id)&w=1000&h=700&x=200&y=100"; [In]::Click(700, 114); [In]::Move(700, 450)
-  [In]::Down($Ctrl); [In]::Wheel(1, 100); [In]::Up($Ctrl); Say "wheel in the second window: $((@(Ask 'state') | ForEach-Object { "$($_.url) $($_.zoom)" }) -join ', ')"; Hundred
+  [In]::Down($Ctrl); [In]::Wheel(1, 100); [In]::Up($Ctrl); Say "the window in front: $((@(Ask 'state') | Where-Object focused).url)"; Say "wheel in the second window: $((@(Ask 'state') | ForEach-Object { "$($_.url) $($_.zoom)" }) -join ', ')"; Hundred
   $null = Ask "js?id=$($w[-1].id)" 'setTimeout(() => window.close(), 50); 1'; Start-Sleep 1
 }
 
