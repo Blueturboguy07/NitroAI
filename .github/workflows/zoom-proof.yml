@@ -1,0 +1,28 @@
+# Test branch only, never merged: the real app on Windows, with real keys and a real mouse wheel.
+name: zoom-proof
+on:
+  push:
+    branches: ["test/zoom-proof"]
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: "1"
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      OUT: ${{ github.workspace }}/out
+      USERDATA: ${{ github.workspace }}/userdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm pkg set main=zoomproof/main.mjs
+      - run: New-Item -ItemType Directory -Force out | Out-Null
+      - run: ./zoomproof/drive.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: zoom-win, path: out, retention-days: 3 }
