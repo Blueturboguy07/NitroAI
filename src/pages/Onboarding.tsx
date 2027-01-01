@@ -210,7 +210,7 @@ export default function Onboarding() {
       onClick={() => setMode("cloud")}
       icon={Cloud}
       title={publikOffered ? "Use my own key" : "Bring your own key"}
-      body="Use your OpenAI or Anthropic key for the highest-quality notes, quizzes, chat, and voices. You pay your provider directly — no NitroAI subscription, ever."
+      body="Use your OpenAI or Anthropic key for the highest-quality notes, quizzes, and chat. Voices and audio transcription need an OpenAI key. You pay your provider directly — no NitroAI subscription, ever."
     />
   );
   const keyField = mode === "cloud" && (
@@ -233,7 +233,7 @@ export default function Onboarding() {
       </div>
       {problem && <p className="mt-2 text-xs font-semibold text-danger-ink">{problem}</p>}
       <p className="mt-2 text-xs text-ink-faint">
-        Stored only on this computer. One key powers every feature.
+        Stored only on this computer.
       </p>
     </div>
   );

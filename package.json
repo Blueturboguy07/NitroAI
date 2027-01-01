@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.26",
   "type": "module",
-  "description": "Free, local-first AI study notes — turn any lecture, PDF, or video into notes, flashcards, quizzes, and a study chat.",
+  "description": "AI study notes — turn any lecture, PDF, or video into notes, flashcards, quizzes, and a study chat.",
   "author": "NitroAI contributors",
   "license": "AGPL-3.0-or-later",
   "main": "electron/main.mjs",
