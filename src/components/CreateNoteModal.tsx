@@ -96,7 +96,7 @@ export default function CreateNoteModal({
       onClick={busy ? undefined : onClose}
     >
       <div
-        className="w-[560px] max-w-[90vw] rounded-modal bg-card p-8 shadow-modal"
+        className="max-h-full w-[560px] max-w-[90vw] overflow-y-auto rounded-modal bg-card p-8 shadow-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-end">
