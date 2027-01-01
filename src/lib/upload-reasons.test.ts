@@ -180,3 +180,44 @@ describe("the AI stops", () => {
     await expect(new OpenAIEngine("sk-x").complete({ messages: [{ role: "user", content: "hi" }] })).rejects.toThrow("NitroAI can't reach OpenAI. Check your internet connection");
   });
 });
+
+/* A PDF with one line of Latin text on each page. */
+function pdfPages(name: string, lines: string[]): File {
+  const kids = lines.map((_l, i) => `${4 + i * 2} 0 R`).join(" ");
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${kids}] /Count ${lines.length} >>`, LATIN];
+  lines.forEach((line, i) => {
+    const show = line ? `BT /F1 12 Tf 50 750 Td (${line}) Tj ET` : "";
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    objects.push(`<< /Length ${show.length} >>\nstream\n${show}\nendstream`);
+  });
+  let body = "%PDF-1.4\n";
+  const at = objects.map((o, i) => {
+    const start = body.length;
+    body += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return `${String(start).padStart(10, "0")} 00000 n \n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.join("")}trailer << /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new File([body], name);
+}
+
+describe("a scan with one printed line on each page", () => {
+  const read = (lines: string[]) => ingest({ kind: "pdf", file: pdfPages("scan.pdf", lines) });
+
+  it.each([
+    ["a scanner's stamp on each page", ["Scanned with CamScanner", "Scanned with CamScanner", "Scanned with CamScanner"], "Scanned with CamScanner"],
+    ["a stamp on a one-page scan", ["Scanned by TapScanner"], "Scanned by TapScanner"],
+    ["a page number on each page", ["Page 1", "Page 2", "Page 3"], "Page 1"],
+  ])("is refused: %s", async (_what, lines, shown) => {
+    await expect(read(lines as string[])).rejects.toThrow(`"scan.pdf" has nearly no text: only "${shown}"`);
+  });
+
+  it.each([
+    ["slides with few words", ["Cells", "Mitosis", "Meiosis"]],
+    ["one short page", ["Buy milk"]],
+    ["one short page and an empty one", ["Buy milk", ""]],
+    ["a long line that repeats", Array(3).fill("The same long sentence of a form that holds real words and goes on past eighty signs for sure.")],
+  ])("is not refused: %s", async (_what, lines) => {
+    await expect(read(lines as string[])).resolves.toMatchObject({ meta: { pages: (lines as string[]).length } });
+  });
+});

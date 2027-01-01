@@ -13,6 +13,28 @@ class NoTextError extends Error {
   }
 }
 
+/* A scan can carry one printed line on each page ("Scanned with CamScanner",
+   a page number). That is text, but a note of it is useless. */
+class NearlyNoTextError extends NoTextError {
+  constructor(what: string, line: string) {
+    super(what);
+    this.message = `${what} has nearly no text: only "${line}" on each page. NitroAI cannot read words that are in pictures. Open it in an app that recognizes text (OCR), save it, then upload it again. Or copy the words and paste the text into a Blank document.`;
+  }
+}
+
+const SCANNER_STAMP = /^scanned (with|by|using) /i;
+
+/* The one short line that is all the text of the file, or null. The same line
+   (numbers aside) on two pages or more, or a scanner's stamp. */
+function onlyLine(pages: string[]): string | null {
+  const lines = pages.map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const first = lines[0];
+  if (!first || first.length > 80) return null;
+  const bare = (s: string) => s.replace(/\d+/g, "");
+  if (!lines.every((l) => bare(l) === bare(first))) return null;
+  return lines.length > 1 || SCANNER_STAMP.test(first) ? first : null;
+}
+
 /* The character maps of the PDF reader (vite.config.ts puts them into the
    build). Many Chinese, Japanese and Korean PDFs do not carry their fonts;
    without the maps such a page has no text and looked like a scan. */
@@ -55,6 +77,8 @@ export async function ingestPdf(file: File | Blob): Promise<IngestResult> {
     const text = pages.join("\n\n").trim();
     const name = fileName(file);
     if (!text) throw new NoTextError(name ? `"${name}"` : "That PDF");
+    const line = onlyLine(pages);
+    if (line) throw new NearlyNoTextError(name ? `"${name}"` : "That PDF", line);
     return {
       text,
       title: name ? titleFromFilename(name) : undefined,
