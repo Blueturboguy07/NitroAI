@@ -211,6 +211,7 @@ describe("a scan with one printed line on each page", () => {
     ["a stamp with the time", ["Scanned with TapScanner 10:31:07", "Scanned with TapScanner 10:31:52"], "Scanned with TapScanner 10:31:07"],
     ["a page number on each page", ["Page 1", "Page 2", "Page 3"], "Page 1"],
     ["page numbers with an empty page", ["9 / 11", "", "11 / 11"], "9 / 11"],
+    ["two pages of a book on each page", ["Page 1-2", "Page 3-4", "Page 5-6"], "Page 1-2"],
   ])("is refused: %s", async (_what, lines, shown) => {
     await expect(read(lines as string[])).rejects.toThrow(`"scan.pdf" has nearly no text: only "${shown}"`);
   });
@@ -218,6 +219,7 @@ describe("a scan with one printed line on each page", () => {
   it.each([
     ["slides with few words", ["Cells", "Mitosis", "Meiosis"]],
     ["a different sum on each page", ["3 + 5 = 8", "7 + 2 = 9"]],
+    ["a table of two", ["2 x 1 = 2", "2 x 2 = 4"]],
     ["one short page", ["Buy milk"]],
     ["one short page and an empty one", ["Buy milk", ""]],
     ["a long line that repeats", Array(3).fill("The same long sentence of a form that holds real words and goes on past eighty signs for sure.")],
