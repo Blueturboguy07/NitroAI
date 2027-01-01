@@ -78,7 +78,8 @@ export default function NoteView() {
 
   return (
     <div className="flex h-full bg-bg">
-      <aside className="flex w-20 shrink-0 flex-col items-center border-r border-edge bg-panel py-4">
+      {/* A small window or a large zoom: the tools scroll, so that Quiz and Theme stay in reach. */}
+      <aside className="flex w-20 shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto border-r border-edge bg-panel py-4 [scrollbar-width:thin]">
         <button
           onClick={() => navigate("/")}
           className="rounded-lg p-2 text-ink-dim hover:bg-card-hover hover:text-ink"

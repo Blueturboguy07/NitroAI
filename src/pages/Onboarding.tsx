@@ -60,7 +60,8 @@ export default function Onboarding() {
   const [publik, setPublik] = useState<PublikStatus | null>(null);
   const [mode, setMode] = useState<EngineMode | null>(null);
   const [apiKey, setApiKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  /* Which button works now; the other one waits, and does not say "Setting up…". */
+  const [busy, setBusy] = useState<"publik" | "other" | null>(null);
   /* What the service said about the key, until the key changes. */
   const [refused, setRefused] = useState<string | null>(null);
   const [publikError, setPublikError] = useState<string | null>(null);
@@ -132,7 +133,7 @@ export default function Onboarding() {
      is typed, nothing is written to the user's own key slot. */
   async function continueWithPublik() {
     if (busy) return;
-    setBusy(true);
+    setBusy("publik");
     setPublikError(null);
     const r = await provisionPublik(DISCLOSURE_VERSION, publik?.state === "disconnected");
     if (r.ok && r.state === "ready") {
@@ -141,7 +142,7 @@ export default function Onboarding() {
       if (w?.claim_state === "claimed") setLinkedWallet(w);
       setPublik(r);
       setProvisioned(r);
-      setBusy(false);
+      setBusy(null);
       // A fresh mint only: an install that already existed may be linked.
       const claimUrl = publikUrl(r.claimUrl);
       if (r.minted && claimUrl) {
@@ -152,18 +153,18 @@ export default function Onboarding() {
     }
     setPublik(r);
     setPublikError(provisionFailureText(r.reason));
-    setBusy(false);
+    setBusy(null);
   }
 
   async function finish() {
     if (!mode || busy) return;
-    setBusy(true);
+    setBusy("other");
     if (mode === "cloud") {
       const key = cleanKey(apiKey);
       const no = await refusedKey(key, provider!);
       if (no) {
         setRefused(no);
-        setBusy(false);
+        setBusy(null);
         return;
       }
       await saveApiKey(key);
@@ -250,7 +251,7 @@ export default function Onboarding() {
           autoFocus
           type="password"
           value={apiKey}
-          readOnly={busy}
+          readOnly={busy !== null}
           onChange={(e) => {
             setApiKey(e.target.value);
             setRefused(null);
@@ -277,7 +278,7 @@ export default function Onboarding() {
       onCancel={() => {
         // "Cancel" (it said "Use a cloud key instead" up to 0.2.12): back to the choice, nothing picked.
         setSetupOpen(false);
-        setBusy(false);
+        setBusy(null);
         setMode(null);
       }}
     />
@@ -292,7 +293,7 @@ export default function Onboarding() {
             <span className="font-display text-2xl font-bold tracking-tight">nitro ai</span>
           </div>
           <div className="mt-8 w-full" data-testid="publik-first">
-            <PublikDisclosure busy={busy} error={publikError} onContinue={continueWithPublik} />
+            <PublikDisclosure busy={busy === "publik"} disabled={busy !== null} error={publikError} onContinue={continueWithPublik} />
           </div>
           <div className="mt-6 w-full">
             <button
@@ -314,14 +315,14 @@ export default function Onboarding() {
                 {mode && (
                   <button
                     onClick={finish}
-                    disabled={!ready || busy}
+                    disabled={!ready || busy !== null}
                     className={`mt-6 w-full rounded-xl border py-3 font-display font-bold transition ${
                       ready && !busy
                         ? "border-edge bg-panel text-ink hover:bg-card-hover"
                         : "cursor-not-allowed border-edge bg-panel text-ink-faint"
                     }`}
                   >
-                    {busy ? "Setting up…" : "Get started"}
+                    {busy === "other" ? "Setting up…" : "Get started"}
                   </button>
                 )}
               </div>
@@ -356,14 +357,14 @@ export default function Onboarding() {
 
       <button
         onClick={finish}
-        disabled={!ready || busy}
+        disabled={!ready || busy !== null}
         className={`mt-10 w-full max-w-3xl rounded-xl py-3.5 font-display font-bold transition ${
           ready && !busy
             ? "bg-accent text-white hover:bg-accent-hover"
             : "cursor-not-allowed bg-accent-softer text-ink-faint"
         }`}
       >
-        {busy ? "Setting up…" : "Get started"}
+        {busy === "other" ? "Setting up…" : "Get started"}
       </button>
 
       {setupModal}

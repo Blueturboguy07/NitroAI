@@ -66,11 +66,14 @@ export function PublikDisclosure({
   onContinue,
   onOwnKey,
   busy,
+  disabled = busy,
   error,
 }: {
   onContinue: () => void;
   onOwnKey?: () => void;
   busy?: boolean;
+  /* Another button of the page works now. */
+  disabled?: boolean;
   error?: string | null;
 }) {
   return (
@@ -91,7 +94,7 @@ export function PublikDisclosure({
         <button
           type="button"
           onClick={onContinue}
-          disabled={busy}
+          disabled={disabled}
           className="rounded-xl bg-accent px-5 py-2.5 font-display font-bold text-white hover:bg-accent-hover disabled:opacity-60"
         >
           {busy ? "Setting up…" : disclosure.continueLabel}
@@ -100,7 +103,7 @@ export function PublikDisclosure({
           <button
             type="button"
             onClick={onOwnKey}
-            disabled={busy}
+            disabled={disabled}
             className="rounded-xl border border-edge bg-panel px-5 py-2.5 font-display font-bold text-ink-dim hover:text-ink disabled:opacity-60"
           >
             {disclosure.ownKeyLabel}

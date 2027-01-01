@@ -224,7 +224,7 @@ export default function Dashboard() {
 
   return (
     <div className="px-10 py-8">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-y-4">
         <div>
           <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
           <p className="mt-1 text-lg text-ink-faint">Create new notes</p>
@@ -244,7 +244,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-4 max-[800px]:grid-cols-1 xl:grid-cols-4">
         {creationCards.map(({ source, title, subtitle, icon: Icon }) => (
           <button
             key={title}
@@ -611,7 +611,7 @@ function NewFolderModal({
       onClick={onClose}
     >
       <div
-        className="w-[400px] max-w-[90vw] rounded-modal bg-card p-6 shadow-modal"
+        className="max-h-full w-[400px] max-w-[90vw] overflow-y-auto rounded-modal bg-card p-6 shadow-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -660,7 +660,7 @@ function Empty({ title, sub }: { title: string; sub: string }) {
 export function JobOverlay({ job, local = false, onStop }: { job: Job; local?: boolean; onStop?: (() => void) | null }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-[440px] max-w-[90vw] rounded-modal bg-card p-8 shadow-modal">
+      <div className="max-h-full w-[440px] max-w-[90vw] overflow-y-auto rounded-modal bg-card p-8 shadow-modal">
         {/* A spinner, deliberately: long steps (YouTube pulls, big PDFs)
             can't report granular progress, and a stalled bar reads as frozen.
             The time that has passed shows that the job still runs. */}
