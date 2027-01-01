@@ -16,11 +16,10 @@ import { generateNoteBody, generateTitle } from "./index";
 import { getEnginePrefs } from "../prefs";
 
 /* A file name inside Markdown shows as it is: "$5 and $10.pdf" is not math and
-   "a*b*.pdf" is not italic. "_" inside a word and "&" in "Q&A" need nothing.
-   Not a backslash: it shows in a name that holds a web address
-   ("www.books.com_A&B.pdf"). */
+   "a*b*.pdf" is not italic. "www." and "@" make no link: a link took the signs
+   after it. "_" inside a word and "&" in "Q&A" need nothing. */
 function asPlainMarkdown(name: string): string {
-  return name.replace(/[\\`*~<>[$]|&(?=#?\w+;)|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, (c) => `&#${c.charCodeAt(0)};`);
+  return name.replace(/[\\`*~<>[$@]|&(?=#?\w+;)|w(?=ww\.)|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/giu, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 export type ProgressCb = (job: Job) => void;

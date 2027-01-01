@@ -231,7 +231,7 @@ describe("the yellow box and file names", () => {
     "_draft_.pdf",
     "my_final_notes_v2.pdf",
     "R&amp;D.pdf",
-    "www.books.com_A&B_.pdf",
+    "www.books.com_A&B_ (1).pdf",
   ])("shows %s as it is", async (name) => {
     vi.stubGlobal("fetch", async () => new Response(NOTE));
     const repo = new Repo(memoryStore());
