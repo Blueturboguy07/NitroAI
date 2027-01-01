@@ -1,0 +1,29 @@
+# Test branch only, never merged: the checker's own run on Linux, with a real X11 mouse wheel and real keys.
+name: zoom-check
+on:
+  push:
+    branches: ["test/zoom-check"]
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: "1"
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OUT: ${{ github.workspace }}/out
+      USERDATA: ${{ github.workspace }}/userdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool openbox poppler-utils > /dev/null
+      - run: npm ci --no-audit --no-fund
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - run: npm pkg set main=zoomcheck/main.mjs
+      - run: mkdir -p out && xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'openbox & sleep 1; node zoomcheck/drive.mjs'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: zoom-linux, path: out, retention-days: 3 }
