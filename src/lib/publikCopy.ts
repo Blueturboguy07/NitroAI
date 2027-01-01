@@ -1,9 +1,8 @@
 /* Every publik-facing string in one place (R21 §4 copy, contract §1 copy
    rule). Rules: the provider is always "publik API"; dollars, never tokens,
    never a made-up unit; the price is "publik's published price", with no
-   number, no "at cost" and no amount of use a month (Dec 30 2026); a
-   starter amount the mint reply carries is rendered from the server, never
-   hardcoded. No text promises use that needs no card: the only free offer
+   number, no "at cost" and no amount of use a month (Dec 30 2026); no
+   starter amount (Dec 31 2026). No text promises use that needs no card: the only free offer
    named is the 7-day free trial, which needs a card. */
 
 /* Bump together with server/publik.mjs DISCLOSURE_VERSION when this changes. */
@@ -34,14 +33,12 @@ export const whyItCosts =
    The app shows the real balance instead. A new computer starts at $0.00. */
 export const FREE_TRIAL = "the 7-day free trial (a card is needed)";
 
-/* The plan CTA (contract §12.1–12.2). A starter amount from the mint reply is
-   always rendered from the server; `starterLine` only shapes it. */
+/* The plan CTA (contract §12.1–12.2). */
 export const cta = {
   cardTitle: "publik API is set up on this computer",
-  /* "<amount> of free use" — `amount` is rendered from a starter_micros above 0
-     (a mint already bound to a publik account, or an install minted before
-     migration 0059). */
-  starterLine: (amount: string) => `${amount} of free use`,
+  /* A starter above 0 (a mint already bound to a publik account, or an install
+     minted before migration 0059). No amount (owner, Dec 31 2026). */
+  starterLine: "You have free use",
   /* The balance line of an unlinked computer at $0.00. */
   zeroStarterLine: "$0.00 · link this computer to your publik account",
   /* $0.00 with no claim link to offer. */

@@ -28,7 +28,7 @@ export function unlinkedAtZero(status: StarterFields): boolean {
 export function starterLineFor(status: StarterFields): string {
   const micros = starterMicrosOf(status);
   if (micros === null) return cta.starterUnknown;
-  if (micros > 0) return cta.starterLine(dollars(micros));
+  if (micros > 0) return cta.starterLine;
   return unlinkedAtZero(status) ? cta.zeroStarterLine : cta.zeroBalanceLine;
 }
 

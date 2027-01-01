@@ -147,7 +147,7 @@ describe("Onboarding — first-run card after the mint (contract §12)", () => {
     await renderOnboarding();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Continue with publik API" }));
-    expect(await screen.findByTestId("publik-starter-line")).toHaveTextContent("$1.00 of free use");
+    expect(await screen.findByTestId("publik-starter-line")).toHaveTextContent(/^You have free use$/);
     expect(screen.getByTestId("publik-welcome-card")).toHaveTextContent("Pick a plan any time in Settings.");
   });
 

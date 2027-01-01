@@ -21,7 +21,7 @@ describe("starterLineFor()", () => {
   });
 
   it("a starter above $0.00 renders the server's amount as free use", () => {
-    expect(starterLineFor({ starterMicros: 50_000, claimUrl: null })).toBe("$0.05 of free use");
+    expect(starterLineFor({ starterMicros: 50_000, claimUrl: null })).toBe("You have free use");
     expect(unlinkedAtZero({ starterMicros: 50_000, claimUrl: CLAIM })).toBe(false);
   });
 
