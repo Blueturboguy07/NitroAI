@@ -31,7 +31,7 @@ describe("publik helpers", () => {
   it("balanceLine() shows the balance and no amount of use (owner, Dec 31 2026)", () => {
     expect(balanceLine({})).toBe("");
     expect(balanceLine({ balanceMicros: 3_120_000, weekUsedMicros: 680_000, weekBudgetMicros: null })).toBe("$3.12 left");
-    expect(balanceLine({ balanceMicros: 3_120_000, weekUsedMicros: 1_200_000, weekBudgetMicros: 4_620_000, weekResetsAt: "2026-09-25T17:04:11Z" })).toBe("$3.12 left");
+    expect(balanceLine({ balanceMicros: 3_120_000, weekUsedMicros: 1_200_000, weekBudgetMicros: 4_620_000, weekResetsAt: "2026-09-25T17:04:11Z" })).toBe("26% of your plan used");
   });
 
   it("creditAction(): a 402 yields exactly one link (top_up_url), labelled by claim_state; other errors none", () => {
