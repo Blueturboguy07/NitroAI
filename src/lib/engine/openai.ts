@@ -307,7 +307,11 @@ export class OpenAIEngine implements Engine {
       throw unreachableError(err, this.label());
     }
     if (res.status === 401) {
-      if (this.provider === "publik") throw await this.mapError(res);
+      const err = await this.mapError(res);
+      if (this.provider === "publik") throw err;
+      /* A restricted key that may not list the models gets 401 too ("Missing
+         scopes: api.model.read"). The key is not wrong. */
+      if (/insufficient permissions|missing scopes/i.test(err.message)) throw new EngineError(err.message, "model_missing");
       throw new EngineError("Invalid OpenAI API key.", "auth");
     }
     if (!res.ok) throw await this.mapError(res);

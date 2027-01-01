@@ -307,9 +307,22 @@ describe("Onboarding — publik API default", () => {
   it.each([
     ["no internet", async () => { throw new TypeError("Failed to fetch"); }],
     ["a key without the right to list models", async () => new Response("{}", { status: 403 })],
+    /* OpenAI answers a restricted key with 401 too. */
+    ["a key without the right to list models (401)", async () => new Response(JSON.stringify({ error: { message: "You have insufficient permissions for this operation. Missing scopes: api.model.read.", type: "invalid_request_error", code: null } }), { status: 401 })],
     ["a busy service", async () => new Response("{}", { status: 429 })],
   ])("a key is not refused for %s", async (_name, openai) => {
     await typeOwnKey("sk-good", openai as () => Promise<Response>);
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
+  });
+
+  it("the key and the choice stay as they are while the key is tested", async () => {
+    let answer!: (r: Response) => void;
+    const { user, input } = await typeOwnKey("sk-good", () => new Promise<Response>((done) => (answer = done)));
+    await user.type(input, "x");
+    await user.click(screen.getByRole("button", { name: /^Fully local/ }));
+    expect(input).toHaveValue("sk-good");
+    expect(input).toBeInTheDocument();
+    answer(new Response("{}", { status: 200 }));
     await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
   });
 

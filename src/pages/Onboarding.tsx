@@ -220,10 +220,14 @@ export default function Onboarding() {
     );
   }
 
+  /* The test of a key can take some seconds: nothing changes under it. */
+  const choose = (m: EngineMode) => {
+    if (!busy) setMode(m);
+  };
   const localCard = (
     <ModeCard
       active={mode === "local"}
-      onClick={() => setMode("local")}
+      onClick={() => choose("local")}
       icon={Cpu}
       title="Fully local"
       body="Everything runs on this device — private, offline, zero cost. Best for privacy; long lectures and quiz distractors are a little weaker than cloud. Downloads models on first use."
@@ -232,7 +236,7 @@ export default function Onboarding() {
   const ownKeyCard = (
     <ModeCard
       active={mode === "cloud"}
-      onClick={() => setMode("cloud")}
+      onClick={() => choose("cloud")}
       icon={Cloud}
       title={publikOffered ? "Use my own key" : "Bring your own key"}
       body="Use your OpenAI or Anthropic key for the highest-quality notes, quizzes, and chat. Voices and audio transcription need an OpenAI key. You pay your provider directly — no NitroAI subscription, ever."
@@ -246,6 +250,7 @@ export default function Onboarding() {
           autoFocus
           type="password"
           value={apiKey}
+          readOnly={busy}
           onChange={(e) => {
             setApiKey(e.target.value);
             setRefused(null);
