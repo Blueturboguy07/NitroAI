@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - run: node node_modules/electron/install.js; Get-ChildItem node_modules/electron/dist/electron.exe
       - run: npm run build
       - run: npm pkg set main=zoomproof/main.mjs
       - run: New-Item -ItemType Directory -Force out | Out-Null
