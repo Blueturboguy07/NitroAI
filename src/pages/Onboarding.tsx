@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Cloud, Cpu, KeyRound, PenLine } from "lucide-react";
 import { cleanKey, detectProvider, keyProblem, saveApiKey } from "../lib/engine/keys";
+import { createEngine } from "../lib/engine";
+import { EngineError } from "../lib/engine/types";
 import { getEnginePrefs } from "../lib/prefs";
 import { localSetupStatus } from "../lib/localSetup";
 import { fetchPublikStatus, fetchPublikWallet, openExternal, provisionPublik, publikUrl, type PublikStatus, type PublikWallet } from "../lib/publik";
@@ -10,7 +12,7 @@ import LocalSetupModal from "../components/LocalSetupModal";
 import { PublikDisclosure } from "../components/PublikNotice";
 import PublikWelcomeCard, { PublikLinkedCard } from "../components/PublikWelcome";
 import { useApp } from "../lib/app";
-import type { EngineMode } from "../lib/types";
+import type { EngineMode, Provider } from "../lib/types";
 
 function provisionFailureText(reason: string | null | undefined): string {
   switch (reason) {
@@ -32,6 +34,20 @@ function provisionFailureText(reason: string | null | undefined): string {
    linked yet (after the one press opened the claim page). */
 export const LINK_POLL_MS = 3000;
 
+/* How long the first start waits for the test of a pasted key. */
+const KEY_TEST_MS = 8000;
+
+/* The same test as Settings, but only a key that the service calls wrong (401)
+   stops the person here. A slow or lost network, a busy service or a key with
+   few rights goes on, and the first note says what is wrong. */
+function refusedKey(apiKey: string, provider: Provider): Promise<string | null> {
+  const test = createEngine({ mode: "cloud", provider, apiKey })
+    .validate()
+    .then(() => null)
+    .catch((e) => (e instanceof EngineError && e.kind === "auth" ? e.message : null));
+  return Promise.race([test, new Promise<null>((done) => setTimeout(() => done(null), KEY_TEST_MS))]);
+}
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const { savePrefs } = useApp();
@@ -45,6 +61,8 @@ export default function Onboarding() {
   const [mode, setMode] = useState<EngineMode | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
+  /* What the service said about the key, until the key changes. */
+  const [refused, setRefused] = useState<string | null>(null);
   const [publikError, setPublikError] = useState<string | null>(null);
   /* The provision reply, once POST /installs succeeded. While set, the page
      is the first-run card (contract §12.1) — the app is never entered before
@@ -141,7 +159,14 @@ export default function Onboarding() {
     if (!mode || busy) return;
     setBusy(true);
     if (mode === "cloud") {
-      await saveApiKey(cleanKey(apiKey));
+      const key = cleanKey(apiKey);
+      const no = await refusedKey(key, provider!);
+      if (no) {
+        setRefused(no);
+        setBusy(false);
+        return;
+      }
+      await saveApiKey(key);
       enter("cloud");
       return;
     }
@@ -195,10 +220,14 @@ export default function Onboarding() {
     );
   }
 
+  /* The test of a key can take some seconds: nothing changes under it. */
+  const choose = (m: EngineMode) => {
+    if (!busy) setMode(m);
+  };
   const localCard = (
     <ModeCard
       active={mode === "local"}
-      onClick={() => setMode("local")}
+      onClick={() => choose("local")}
       icon={Cpu}
       title="Fully local"
       body="Everything runs on this device — private, offline, zero cost. Best for privacy; long lectures and quiz distractors are a little weaker than cloud. Downloads models on first use."
@@ -207,10 +236,10 @@ export default function Onboarding() {
   const ownKeyCard = (
     <ModeCard
       active={mode === "cloud"}
-      onClick={() => setMode("cloud")}
+      onClick={() => choose("cloud")}
       icon={Cloud}
       title={publikOffered ? "Use my own key" : "Bring your own key"}
-      body="Use your OpenAI or Anthropic key for the highest-quality notes, quizzes, chat, and voices. You pay your provider directly — no NitroAI subscription, ever."
+      body="Use your OpenAI or Anthropic key for the highest-quality notes, quizzes, and chat. Voices and audio transcription need an OpenAI key. You pay your provider directly — no NitroAI subscription, ever."
     />
   );
   const keyField = mode === "cloud" && (
@@ -221,7 +250,11 @@ export default function Onboarding() {
           autoFocus
           type="password"
           value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
+          readOnly={busy}
+          onChange={(e) => {
+            setApiKey(e.target.value);
+            setRefused(null);
+          }}
           placeholder="sk-... or sk-ant-..."
           className="w-full bg-transparent text-sm outline-none placeholder:text-ink-faint"
         />
@@ -231,9 +264,9 @@ export default function Onboarding() {
           </span>
         )}
       </div>
-      {problem && <p className="mt-2 text-xs font-semibold text-danger-ink">{problem}</p>}
+      {(problem || refused) && <p className="mt-2 text-xs font-semibold text-danger-ink">{problem ?? refused}</p>}
       <p className="mt-2 text-xs text-ink-faint">
-        Stored only on this computer. One key powers every feature.
+        Stored only on this computer.
       </p>
     </div>
   );

@@ -147,7 +147,7 @@ describe("Onboarding — first-run card after the mint (contract §12)", () => {
     await renderOnboarding();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Continue with publik API" }));
-    expect(await screen.findByTestId("publik-starter-line")).toHaveTextContent("$1.00 of free use");
+    expect(await screen.findByTestId("publik-starter-line")).toHaveTextContent(/^You have free use$/);
     expect(screen.getByTestId("publik-welcome-card")).toHaveTextContent("Pick a plan any time in Settings.");
   });
 
@@ -278,6 +278,58 @@ describe("Onboarding — publik API default", () => {
     await user.click(screen.getByRole("button", { name: "Get started" }));
     await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-my-own"));
   });
+
+  /* Any text that began with "sk-" was taken, also "sk-" alone. */
+  async function typeOwnKey(key: string, openai: () => Promise<Response>) {
+    stubServer({ available: true, state: "unprovisioned", baseUrl: "/api/publik/v1" });
+    const server = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (String(url).startsWith("https://api.openai.com/") ? openai() : server(url, init))));
+    await renderOnboarding();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Other ways to run NitroAI: your own key, or fully local" }));
+    await user.click(screen.getByRole("button", { name: /^Use my own key Use your OpenAI/ }));
+    const input = await screen.findByPlaceholderText("sk-... or sk-ant-...");
+    await user.type(input, key);
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    return { user, input };
+  }
+
+  it("a key that the service refuses is not saved, and the page says so", async () => {
+    const { user, input } = await typeOwnKey("sk-wrong", async () => new Response("{}", { status: 401 }));
+    expect(await screen.findByText("Invalid OpenAI API key.")).toBeInTheDocument();
+    expect(localStorage.getItem("nitroai.apikey")).toBeNull();
+    expect(localStorage.getItem("nitroai.prefs")).toBeNull();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeEnabled();
+    await user.type(input, "x");
+    expect(screen.queryByText("Invalid OpenAI API key.")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no internet", async () => { throw new TypeError("Failed to fetch"); }],
+    ["a key without the right to list models", async () => new Response("{}", { status: 403 })],
+    /* OpenAI answers a restricted key with 401 too. */
+    ["a key without the right to list models (401)", async () => new Response(JSON.stringify({ error: { message: "You have insufficient permissions for this operation. Missing scopes: api.model.read.", type: "invalid_request_error", code: null } }), { status: 401 })],
+    ["a busy service", async () => new Response("{}", { status: 429 })],
+  ])("a key is not refused for %s", async (_name, openai) => {
+    await typeOwnKey("sk-good", openai as () => Promise<Response>);
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
+  });
+
+  it("the key and the choice stay as they are while the key is tested", async () => {
+    let answer!: (r: Response) => void;
+    const { user, input } = await typeOwnKey("sk-good", () => new Promise<Response>((done) => (answer = done)));
+    await user.type(input, "x");
+    await user.click(screen.getByRole("button", { name: /^Fully local/ }));
+    expect(input).toHaveValue("sk-good");
+    expect(input).toBeInTheDocument();
+    answer(new Response("{}", { status: 200 }));
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
+  });
+
+  it("a service that does not answer does not hold the person", async () => {
+    await typeOwnKey("sk-slow", () => new Promise<Response>(() => {}));
+    await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-slow"), { timeout: 12_000 });
+  }, 20_000);
 
   it("a failed mint keeps the user on the page with an explanation and no prefs written", async () => {
     stubServer({ available: true, state: "unprovisioned", baseUrl: "/api/publik/v1" }, () => ({

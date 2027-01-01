@@ -14,7 +14,6 @@ import type { Engine } from "../lib/engine/types";
 import {
   balanceLine,
   disconnectPublik,
-  dollars,
   fetchPublikStatus,
   fetchPublikWallet,
   forgetPublik,
@@ -231,7 +230,7 @@ export default function PublikSettings({
                   ? cta.zeroStarterLine
                   : `${line}${balance.stale ? " · updating…" : ""}`
                 : (status.starterMicros ?? 0) > 0
-                  ? cta.starterLine(dollars(status.starterMicros!))
+                  ? cta.starterLine
                   : "Balance loading…"}
           </p>
         </div>

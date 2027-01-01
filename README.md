@@ -1,6 +1,6 @@
 # NitroAI
 
-**Turn any lecture, PDF, or video into study notes, flashcards, quizzes, and a study chat — free, and private by default.**
+**Turn any lecture, PDF, or video into study notes, flashcards, quizzes, and a study chat.**
 
 ## ⬇️ Download the app
 
@@ -72,7 +72,7 @@ You pick one on first launch (and can switch any time in Settings):
 
 - **publik API** (default in the packaged builds) — NitroAI opens with **Sign in with publik**. The sign-in happens in your browser; the app continues when you are signed in. There is no pay screen after sign-in: the app asks you to get a plan only when your usage is at zero. To use your own key instead, change it in Settings. The AI in NitroAI costs money on every use. publik's published price pays for the model, keeps publik running and pays NitroAI's developer. You pay from your publik balance. Your prompts go through publik's servers to a shared model account; publik does not keep them after the reply and never trains on them. The install's key lives in `~/Library/Application Support/publik/apps/nitroai.json` (mac) / `%LOCALAPPDATA%\publik\apps\nitroai.json` (Windows), readable only by you, and never leaves the app's local server. Builds without a publik app token (forks, `npm run app` without `PUBLIK_APP_TOKEN`) cannot sign in.
 - **Fully local** — when you choose this, NitroAI automatically downloads and starts a local AI runtime ([Ollama](https://ollama.com)) and pulls a small, capable model (~2 GB, one time). Everything then runs on your device: no key, no cloud, no cost. *Provisioning only ever happens if you pick local — cloud users never download a model.*
-- **Use my own key** — paste an OpenAI (`sk-…`), Anthropic (`sk-ant-…`) or publik (`pk_…`) key for the highest-quality notes, quizzes, chat, and podcast voices. The key is stored only on this computer and used only to call your provider directly. A key you enter yourself is never overwritten by the publik setup.
+- **Use my own key** — paste an OpenAI (`sk-…`), Anthropic (`sk-ant-…`) or publik (`pk_…`) key for the highest-quality notes, quizzes, and chat (podcast voices and audio transcription need an OpenAI or publik key). The key is stored only on this computer and used only to call your provider directly. A key you enter yourself is never overwritten by the publik setup.
 
 Your notes and generated content live only on your machine (in the app's local database); you can export everything from Settings at any time.
 

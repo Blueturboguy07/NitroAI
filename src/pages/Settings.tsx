@@ -207,7 +207,7 @@ export default function Settings() {
         <p className="mt-2 text-xs font-semibold text-danger-ink">{msg}</p>
       )}
       <p className="mt-2 text-xs text-ink-faint">
-        Stored only on this computer. One key powers every feature.
+        Stored only on this computer.
       </p>
     </div>
   );
