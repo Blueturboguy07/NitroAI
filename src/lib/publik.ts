@@ -78,7 +78,9 @@ export interface PublikWallet {
   balance_micros: number;
   claim_state?: "anonymous" | "claimed";
   starter?: { remaining_micros: number; expires_at?: string };
-  plan?: { id: string; label: string; monthly_micros: number };
+  plan?: { id: string; label: string; monthly_micros: number; kind?: string };
+  /* Extra credit that was bought, on top of a plan. */
+  pack?: { remaining_micros?: number };
   week?: { used_micros: number; budget_micros: number | null; resets_at: string };
   daily_cap_micros?: number;
   spent_today_micros?: number;
@@ -116,6 +118,8 @@ export async function fetchPublikWallet(): Promise<PublikWallet | null> {
       weekResetsAt: w.week?.resets_at,
       dailyCapMicros: w.daily_cap_micros,
       spentTodayMicros: w.spent_today_micros,
+      onPlan: w.plan?.kind === "plan",
+      extraCredit: (w.pack?.remaining_micros ?? 0) > 0,
       claimUrl: publikUrl(w.claim_url) ?? undefined,
       addCreditUrl: publikUrl(w.add_credit_url) ?? undefined,
       handle: typeof w.account?.handle === "string" && w.account.handle ? w.account.handle : undefined,
@@ -142,6 +146,8 @@ export interface PublikBalance {
   weekResetsAt?: string;
   dailyCapMicros?: number;
   spentTodayMicros?: number;
+  onPlan?: boolean;
+  extraCredit?: boolean;
   lastChargeMicros?: number;
   lastReservedMicros?: number;
   claimUrl?: string;
@@ -248,8 +254,17 @@ export function dollars(micros: number): string {
   return `$${d.toFixed(2)}`;
 }
 
-/* "$4.87 left". The balance only: no amount of use (owner, Dec 31 2026). */
+/* No plan: "$4.87 left", the money that was bought. With a plan: the share of
+   the plan, never an amount (owner, Dec 31 2026). Only a plan has a budget. */
 export function balanceLine(b: PublikBalance): string {
+  const budget = b.weekBudgetMicros ?? 0;
+  if (b.onPlan || budget > 0) {
+    if (budget > 0) {
+      const pct = Math.min(100, Math.max(0, Math.round(((b.weekUsedMicros ?? 0) / budget) * 100)));
+      return `${pct}% of your plan used${b.extraCredit ? " and extra credit" : ""}`;
+    }
+    return `Your publik plan is active${b.extraCredit ? ", and you have extra credit" : ""}`;
+  }
   return b.balanceMicros === undefined ? "" : `${dollars(b.balanceMicros)} left`;
 }
 
