@@ -37,7 +37,7 @@ export default function AppShell() {
   return (
     <div className="flex h-full bg-bg">
       <aside
-        className={`flex shrink-0 flex-col border-r border-edge bg-panel transition-all ${
+        className={`flex shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-edge bg-panel transition-all [scrollbar-width:thin] ${
           collapsed ? "w-16" : "w-64"
         }`}
       >

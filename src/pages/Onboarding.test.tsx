@@ -322,6 +322,9 @@ describe("Onboarding — publik API default", () => {
     await user.click(screen.getByRole("button", { name: /^Fully local/ }));
     expect(input).toHaveValue("sk-good");
     expect(input).toBeInTheDocument();
+    // The publik card waits, and does not say that publik is being set up.
+    expect(screen.getByRole("button", { name: "Continue with publik API" })).toBeDisabled();
+    expect(screen.getAllByText("Setting up…")).toHaveLength(1);
     answer(new Response("{}", { status: 200 }));
     await waitFor(() => expect(localStorage.getItem("nitroai.apikey")).toBe("sk-good"));
   });

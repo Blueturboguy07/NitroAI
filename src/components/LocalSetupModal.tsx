@@ -91,7 +91,7 @@ export default function LocalSetupModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-[460px] max-w-[90vw] rounded-modal bg-card p-8 shadow-modal">
+      <div className="max-h-full w-[460px] max-w-[90vw] overflow-y-auto rounded-modal bg-card p-8 shadow-modal">
         {error ? (
           <>
             <div className="flex items-center gap-3">
