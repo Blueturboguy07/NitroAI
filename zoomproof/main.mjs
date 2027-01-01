@@ -1,5 +1,5 @@
 // Test only, never merged. Starts the real electron/main.mjs next to a stand-in for publik, and answers on
-// 127.0.0.1:47000 what the window does (zoom, size, scroll, picture), so that the driver sends only real keys and a real wheel.
+// 127.0.0.1:18431 what the window does (zoom, size, scroll, picture), so that the driver sends only real keys and a real wheel.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,8 +12,8 @@ const fake = http.createServer((req, res) => {
   if (req.url.startsWith("/api/v1/wallet")) return res.end(JSON.stringify({ claim_state: "claimed", account: { handle: "tester" }, plan: { kind: "none", label: null }, balance_micros: 5000000 }));
   res.end("{}");
 });
-await new Promise((r) => fake.listen(47001, "127.0.0.1", r));
-Object.assign(process.env, { PUBLIK_ORIGIN: "http://127.0.0.1:47001", PUBLIK_API_KEY: "pk_live_zoomproof_not_a_key", PUBLIK_TELEMETRY: "0", PUBLIK_UPDATES: "0" });
+await new Promise((r) => fake.listen(18432, "127.0.0.1", r));
+Object.assign(process.env, { PUBLIK_ORIGIN: "http://127.0.0.1:18432", PUBLIK_API_KEY: "pk_live_zoomproof_not_a_key", PUBLIK_TELEMETRY: "0", PUBLIK_UPDATES: "0" });
 const data = path.resolve(process.env.USERDATA);
 fs.mkdirSync(data, { recursive: true });
 app.setPath("userData", data);
@@ -38,6 +38,6 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   let body = ""; for await (const c of req) body += c;
   try { res.end(JSON.stringify({ ok: await routes[u.pathname.slice(1)](u.searchParams, body) })); } catch (e) { res.end(JSON.stringify({ error: String(e?.stack ?? e) })); }
-}).listen(47000, "127.0.0.1");
+}).listen(18431, "127.0.0.1");
 
 import("../electron/main.mjs").catch((e) => fs.appendFileSync(path.join(OUT, "wrapper-error.txt"), `${e?.stack ?? e}\n`));

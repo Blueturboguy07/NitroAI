@@ -21,7 +21,7 @@ public static class In {
 }
 '@
 $Ctrl = [byte]0x11; $Shift = [byte]0x10
-function Ask($path, $body) { $r = if ($body) { Invoke-RestMethod "http://127.0.0.1:47000/$path" -Method Post -Body $body } else { Invoke-RestMethod "http://127.0.0.1:47000/$path" }; if ($r.error) { throw "$path : $($r.error)" }; $r.ok }
+function Ask($path, $body) { $r = if ($body) { Invoke-RestMethod "http://127.0.0.1:18431/$path" -Method Post -Body $body } else { Invoke-RestMethod "http://127.0.0.1:18431/$path" }; if ($r.error) { throw "$path : $($r.error)" }; $r.ok }
 function Say($t) { Write-Host $t; Add-Content "$env:OUT/result.txt" $t }
 function Zoom { @(Ask 'state')[-1].zoom }
 function Start-App {

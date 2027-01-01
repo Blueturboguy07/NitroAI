@@ -2,7 +2,7 @@
 # Test only, never merged: the Mac part of the zoom proof.
 set -u
 swiftc -O zoomproof/in.swift -o "$OUT/../in"; IN="$OUT/../in"
-ask() { curl -s -m 20 "http://127.0.0.1:47000/$1" ${2:+--data-binary "$2"}; }
+ask() { curl -s -m 20 "http://127.0.0.1:18431/$1" ${2:+--data-binary "$2"}; }
 zoom() { ask state | node -p 'JSON.parse(require("fs").readFileSync(0)).ok.at(-1).zoom'; }
 say() { echo "$*" | tee -a "$OUT/result-mac.txt"; }
 start() { node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . > "$OUT/mac-$RANDOM.log" 2>&1 & PID=$!; for _ in $(seq 60); do sleep 1; ask state | grep -q '"url"' && break; done; sleep 2; ask 'size?w=1200&h=700&x=40&y=40' > /dev/null; sleep 1; "$IN" click 640 54; "$IN" move 700 400; sleep 1; }
