@@ -207,6 +207,14 @@ describe("main.mjs: close and quit", () => {
     expect(fs.existsSync(path.join(path.dirname(win.options.webPreferences.preload), "icon.png"))).toBe(true);
   });
 
+  it("Ctrl and the mouse wheel changes the zoom of the app window", async () => {
+    await start();
+    const [{ webContents }] = state.BrowserWindow.getAllWindows();
+    Object.assign(webContents, { getZoomFactor: () => 1, setZoomFactor: vi.fn() });
+    webContents.emit("zoom-changed", {}, "in");
+    expect(webContents.setZoomFactor).toHaveBeenCalledWith(1.1);
+  });
+
   it("the CI update proof is left alone: no window, no quit from here", async () => {
     state.startUpdates = vi.fn(() => ({ testHook: true }));
     await start();

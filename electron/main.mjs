@@ -33,6 +33,7 @@ import { CRASH_LOG_NAME, createCrashLog, installCrashHandlers } from "./crashLog
 import { armQuit, guardWindow, shouldQuitWhenAllClosed } from "./lifecycle.mjs";
 import { isTestRun, openSplash, startPickersInDocuments, takeSingleInstance } from "./startup.mjs";
 import { registerPdfExport } from "./exportPdf.mjs";
+import { enableZoom } from "./zoom.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Signed self-updates (publik-updater.cjs, docs/updates.md). The updater files
@@ -176,6 +177,7 @@ async function createWindow() {
   const win = mainWindow;
   // A page that does not answer still closes; a page that ended loads again.
   guardWindow(win, { log: crashLog });
+  enableZoom(win);
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
   });
