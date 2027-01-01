@@ -26,7 +26,8 @@ const SCANNER_STAMP = /^scanned (with|by|using) /i;
 
 /* The one short line that is all the text of the file, or null. The same line
    on two pages or more, or a scanner's stamp. Its numbers may only count the
-   pages ("Page 1", "Page 2"): a different sum on each page is real text. */
+   pages ("Page 1", "Page 2"; by two: "Page 1-2", "Page 3-4"): a different sum
+   on each page is real text. */
 function onlyLine(pages: string[]): string | null {
   const lines = pages.map((p, page) => ({ page, text: p.replace(/\s+/g, " ").trim() })).filter((l) => l.text);
   const first = lines[0];
@@ -35,11 +36,9 @@ function onlyLine(pages: string[]): string | null {
   const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
   const start = numbers(first.text);
   const stamp = SCANNER_STAMP.test(first.text);
-  const same = lines.every(
-    ({ page, text }) =>
-      words(text) === words(first.text) &&
-      (stamp || numbers(text).every((n, i) => n === start[i] || n - start[i] === page - first.page)),
-  );
+  const countBy = (step: number) =>
+    lines.every(({ page, text }) => numbers(text).every((n, i) => n === start[i] || n - start[i] === step * (page - first.page)));
+  const same = lines.every((l) => words(l.text) === words(first.text)) && (stamp || countBy(1) || countBy(2));
   return same && (lines.length > 1 || stamp) ? first.text : null;
 }
 
