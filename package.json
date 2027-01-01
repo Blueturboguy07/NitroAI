@@ -1,7 +1,7 @@
 {
   "name": "nitroai",
   "private": true,
-  "version": "0.2.27",
+  "version": "0.2.28",
   "type": "module",
   "description": "AI study notes — turn any lecture, PDF, or video into notes, flashcards, quizzes, and a study chat.",
   "author": "NitroAI contributors",
