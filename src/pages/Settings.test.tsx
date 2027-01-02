@@ -216,6 +216,24 @@ describe("Settings — publik API", () => {
     expect(screen.queryByText(/not supported|must start with/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["a restricted key is saved, as at the first start", "You have insufficient permissions for this operation. Missing scopes: api.model.read.", "sk-mine"],
+    ["a wrong key is not saved", "Incorrect API key provided.", null],
+  ])("own key: %s", async (_what, message, saved) => {
+    localStorage.setItem("nitroai.prefs", JSON.stringify({ mode: "cloud", onboarded: true, language: "English" }));
+    stubServer({ available: false, state: "unprovisioned", baseUrl: "/api/publik/v1" });
+    const local = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes("api.openai.com") ? new Response(JSON.stringify({ error: { message } }), { status: 401 }) : local(url, init));
+    await renderSettings();
+    const user = userEvent.setup();
+    await user.click(await screen.findByPlaceholderText(/^sk-… \(OpenAI\)/));
+    await user.paste("sk-mine");
+    await user.click(screen.getByRole("button", { name: "Save & validate" }));
+    await screen.findByText(saved ? "Saved" : "Invalid OpenAI API key.");
+    expect(localStorage.getItem("nitroai.apikey")).toBe(saved);
+  });
+
   it("contract §12.2: once claimed the button reads 'Manage plan' and opens the dashboard's API page", async () => {
     localStorage.setItem("nitroai.prefs", JSON.stringify({ mode: "publik", onboarded: true, language: "English", publikDisclosureAck: 2 }));
     stubServer(
