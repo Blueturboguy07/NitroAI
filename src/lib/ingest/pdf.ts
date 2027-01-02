@@ -27,13 +27,15 @@ const SCANNER_STAMP = /^scanned (with|by|using) /i;
 /* The one short line that is all the text of the file, or null. The same line
    on two pages or more, or a scanner's stamp. Its numbers may only count the
    pages ("Page 1", "Page 2"; by two: "Page 1-2", "Page 3-4"): a different sum
-   on each page is real text. */
+   on each page is real text. A time with seconds ("10:31:07") is when the
+   scanner made the page: it may differ. */
 function onlyLine(pages: string[]): string | null {
   const lines = pages.map((p, page) => ({ page, text: p.replace(/\s+/g, " ").trim() })).filter((l) => l.text);
   const first = lines[0];
   if (!first || first.text.length > 80) return null;
-  const words = (s: string) => s.replace(/\d+/g, "#");
-  const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+  const time = /\b\d{1,2}:\d\d:\d\d\b/g;
+  const words = (s: string) => s.replace(time, "#").replace(/\d+/g, "#");
+  const numbers = (s: string) => (s.replace(time, "").match(/\d+/g) ?? []).map(Number);
   const start = numbers(first.text);
   const stamp = SCANNER_STAMP.test(first.text);
   const countBy = (step: number) =>
