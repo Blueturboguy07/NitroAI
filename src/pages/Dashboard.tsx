@@ -229,8 +229,8 @@ export default function Dashboard() {
           <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
           <p className="mt-1 text-lg text-ink-faint">Create new notes</p>
         </div>
-        <div className="flex items-center gap-2">
-          <label className="flex w-72 items-center gap-2 rounded-xl border border-edge bg-card px-3 py-2 text-ink-faint shadow-soft">
+        <div className="flex min-w-0 items-center gap-2">
+          <label className="flex w-72 min-w-0 items-center gap-2 rounded-xl border border-edge bg-card px-3 py-2 text-ink-faint shadow-soft">
             <Search className="size-4" />
             <input
               ref={searchRef}
@@ -325,7 +325,7 @@ export default function Dashboard() {
         </p>
       )}
 
-      <div className="mt-8 flex items-center justify-between">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-y-3">
         <div className="flex rounded-full border border-edge bg-panel p-1">
           {(
             [

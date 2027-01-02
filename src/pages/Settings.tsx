@@ -148,7 +148,13 @@ export default function Settings() {
       const trimmed = cleanKey(key);
       const p = detectProvider(trimmed);
       if (!p) throw new Error("Key must start with sk- (OpenAI), sk-ant- (Anthropic) or pk_ (publik API).");
-      await createEngine({ mode: "cloud", provider: p, apiKey: trimmed }).validate();
+      await createEngine({ mode: "cloud", provider: p, apiKey: trimmed })
+        .validate()
+        .catch((e) => {
+          /* A restricted key that may not list the models can still be good:
+             the first start takes it too (openai.ts, validate). */
+          if (!/insufficient permissions|missing scopes/i.test(String(e?.message))) throw e;
+        });
       await saveApiKey(trimmed);
       savePrefs({ ...prefs, mode: "cloud" });
       setStatus("saved");
